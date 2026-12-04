@@ -403,8 +403,8 @@ func (s *ExplorationStore) ResetRunningIntents() (int64, error) {
 	res, err := s.db.Exec(`UPDATE exploration_nodes SET state='open', completed_at=NULL, blocked_reason=NULL, unclaim_token=NULL
 WHERE exploration_id=$1 AND kind='intent' AND state='running'
   AND (last_heartbeat_at IS NULL OR last_heartbeat_at < now() - $2 * INTERVAL '1 second')
-  AND NOT (jsonb_typeof(payload->'external_lease_until')='number'
-           AND payload->'external_lease_until' > to_jsonb(extract(epoch FROM now())))`, s.expID, IntentClaimTTL.Seconds())
+  AND NOT COALESCE(jsonb_typeof(payload->'external_lease_until')='number'
+           AND payload->'external_lease_until' > to_jsonb(extract(epoch FROM now())), false)`, s.expID, IntentClaimTTL.Seconds())
 	if err != nil {
 		return 0, err
 	}

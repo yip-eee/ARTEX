@@ -144,18 +144,35 @@ func TestResetRunningIntentsHonorsExternalLease(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// A plain internal claim (no external lease at all) with a stale heartbeat
+	// must still be reopened — the external-lease guard must not change internal
+	// behaviour (regression: NOT NULL is NULL, which silently excluded the row).
+	internal, err := s.AddIntent(map[string]any{"summary": "internal"}, 5, nil, "planner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ClaimIntentToken(internal, "worker"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`UPDATE exploration_nodes SET last_heartbeat_at=now() - INTERVAL '10 minutes' WHERE id=$1`, internal); err != nil {
+		t.Fatal(err)
+	}
+
 	n, err := s.ResetRunningIntents()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n != 1 {
-		t.Fatalf("reset reopened %d intents, want 1 (the abandoned one only)", n)
+	if n != 2 {
+		t.Fatalf("reset reopened %d intents, want 2 (the abandoned external + the internal one)", n)
 	}
 	if ln, _ := s.GetNode(live); ln.State != "running" {
 		t.Fatalf("live external claim was reopened: state=%q", ln.State)
 	}
 	if sn, _ := s.GetNode(stale); sn.State != "open" {
 		t.Fatalf("abandoned external claim not reopened: state=%q", sn.State)
+	}
+	if in, _ := s.GetNode(internal); in.State != "open" {
+		t.Fatalf("stale internal claim not reopened: state=%q", in.State)
 	}
 }
 
