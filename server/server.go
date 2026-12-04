@@ -1146,6 +1146,8 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "PUT /api/intercept/judge", perm.Authenticated, s.interceptSetJudgeConfig)
 	s.handle(mux, "GET /api/intercept/judge/usage", perm.Authenticated, s.interceptJudgeUsage) // cumulative token usage of fallback approval
 
+	s.registerMCPRoutes(mux)
+
 	return mux
 }
 
