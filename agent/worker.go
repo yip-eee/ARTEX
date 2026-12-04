@@ -526,6 +526,7 @@ func renderWorkerGraphOverview(data map[string]any, env dataEnvelope) string {
 	// sample to avoid duplicating work. Long queues are cut to the newest entries
 	// with a count of what was left out, so late workers don't pay for the queue.
 	trimWorkerIntentLists(data)
+	trimWorkerAwarenessLists(data)
 	if digests, ok := data["cold_digests"].([]map[string]any); ok {
 		for _, digest := range digests {
 			if body, ok := digest["body"].(string); ok && len([]rune(body)) > 300 {
@@ -548,6 +549,31 @@ func renderWorkerGraphOverview(data map[string]any, env dataEnvelope) string {
 
 // workerIntentListCap bounds each intent queue in a worker's overview.
 const workerIntentListCap = 10
+
+// workerAwarenessListCaps bound the planner-sized awareness lists in a worker's
+// overview. A worker needs only a sample to avoid duplicate work (it runs one
+// assigned intent, not planning), so these are cut well below the planner caps
+// (goals 100, hints 50, finding_list 10, recent_facts 20) to shrink the
+// uncached per-turn injection. Full sets remain reachable via list_* / node_detail.
+var workerAwarenessListCaps = map[string]int{
+	"goals":        20,
+	"hints":        15,
+	"finding_list": 8,
+	"recent_facts": 12,
+}
+
+// trimWorkerAwarenessLists caps the awareness lists above and records how many
+// entries were dropped as <key>_omitted, mirroring trimWorkerIntentLists.
+func trimWorkerAwarenessLists(data map[string]any) {
+	for k, cap := range workerAwarenessListCaps {
+		list, ok := data[k].([]map[string]any)
+		if !ok || len(list) <= cap {
+			continue
+		}
+		data[k] = list[:cap]
+		data[k+"_omitted"] = len(list) - cap
+	}
+}
 
 func trimWorkerIntentLists(data map[string]any) {
 	for _, k := range []string{"open_intents", "running_intents", "paused_intents", "recent_done_intents"} {

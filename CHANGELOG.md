@@ -51,6 +51,7 @@ All notable changes to this project are documented in this file. The format is b
 
 ### Changed
 
+- **Groq (and other OpenAI-compatible reasoning models) now work as the planner, and cost less.** ARTEX no longer replays a turn's reasoning back to a stateless provider on every later turn (opt-in for DeepSeek-style gateways that require it), which both stops the ever-growing request that broke Groq runs and removes the tokens it wasted. A per-profile Reasoning format (parsed/hidden/raw, with raw+tools auto-corrected to parsed; set in System → LLM or ARTEX_LLM_REASONING_FORMAT) maps to the provider's reasoning_format. On the Anthropic wire the message history now carries a prompt-cache breakpoint, so the stable prefix is read from cache each turn instead of re-sent in full. A worker's read-only situational overview trims its awareness lists (goals, hints, findings, recent facts) to a sample, shrinking the uncached per-turn injection.
 - **Leaner defaults for tokens and speed.** Each change keeps an opt-out; see [docs/perf-defaults.md](docs/perf-defaults.md).
     - An Anthropic profile with no model now defaults to `claude-sonnet-5-5` instead of `claude-opus-4-8`.
     - Tool RAG is on by default for workers (`ARTEX_TOOL_RAG=1` applies it to every agent, `0` turns it off). Tools it does not pick are now deferred instead of removed: their names stay listed and they stay callable through the extra-tool search and execute pair. Budget wrap-up rules now judge a deferred tool by the tool `ExecuteExtraTool` runs.

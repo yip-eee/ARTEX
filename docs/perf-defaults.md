@@ -31,3 +31,20 @@ OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 
 Run one worker at a time on a local model (System → Settings) so the larger
 context fits in memory.
+
+## Round 2: reasoning hygiene and prompt-cache reuse
+
+| Lever | Default | What it does | Opt-out / control |
+|---|---|---|---|
+| Reasoning replay (OpenAI-compatible) | off | A turn's reasoning is no longer echoed back to the provider on later turns. Stateless gateways (Groq, most OpenAI-compatible) don't need it, and replaying it grew the request every round. | Norma `Config.EchoReasoning=true` re-enables it for DeepSeek-style providers that require the echo. |
+| `reasoning_format` | unset (auto) | Per-profile control mapped to the provider's `reasoning_format`. Groq needs `parsed`/`hidden` with tool use; `raw`+tools is auto-corrected to `parsed`. | System → LLM "Reasoning format", or `ARTEX_LLM_REASONING_FORMAT=parsed|hidden|raw`. |
+| Message-history cache breakpoint (Anthropic) | on | The Anthropic request marks a prompt-cache breakpoint on the message history, so the stable prefix is read from cache each turn instead of re-sent. Other providers ignore it. | Internal to the LLM layer; no env knob. |
+| Worker awareness-list caps | on | A worker's read-only situational overview trims goals (20), hints (15), findings (8) and recent facts (12) to a sample. The planner's full view is unchanged; workers reach the rest via `list_*`/`node_detail`. | Edit `workerAwarenessListCaps` in `agent/worker.go`. |
+
+### Measuring the savings
+
+Run `scripts/benchmark/token_report.py` (see [perf-baseline.md](perf-baseline.md)) against a
+fixed scenario before and after this round to quantify the drop. The largest win is the
+Anthropic message-cache breakpoint on long planner conversations (cache-read tokens replace
+full input tokens on rounds 2+); for a Groq planner the win is the bounded reasoning replay.
+Live numbers depend on the model, the task and the graph size, so capture them on your own run.
