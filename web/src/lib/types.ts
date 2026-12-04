@@ -1187,6 +1187,7 @@ export interface LLMProfile {
   thinking_type?: string;
   // Thinking effort: ""=not sent (default) | "low"/"medium"/"high"/"xhigh"/"max"
   reasoning_effort?: string;
+  reasoning_format?: string;
   is_default: boolean;
   // Pool order: the larger, the earlier chosen. The active profile is always chain head, regardless of this value.
   priority?: number;

@@ -67,6 +67,16 @@ type Config struct {
 	//   Mapped to top-level reasoning_effort for OpenAI, and to output_config.effort
 	//   for Anthropic.
 	ReasoningEffort string
+	// ReasoningFormat selects how a reasoning model's thinking is returned, mapped
+	// verbatim to Norma's llm.Config.ReasoningFormat:
+	//   "" = don't send the field (default); "parsed" = provider splits reasoning
+	//   into its own channel; "hidden" = reasoning is dropped; "raw" = reasoning is
+	//   left inline in the content.
+	// Groq's reasoning models (e.g. gpt-oss, qwen) emit a reasoning segment that,
+	// left raw, breaks tool-calling; "parsed"/"hidden" keeps tool use working.
+	// EchoReasoning is intentionally not surfaced and stays false for every ARTEX
+	// profile.
+	ReasoningFormat string
 	// Stream controls whether this profile uses the streaming (SSE) API. true (default)
 	// = streaming; false = true non-streaming (send stream:false, get the full JSON in
 	// one shot, via Provider.Complete). Non-streaming bypasses some gateways' broken
@@ -274,6 +284,9 @@ func FromEnv() (Config, bool) {
 		// Streaming by default; ARTEX_LLM_STREAM=false/0/off explicitly switches to
 		// non-streaming.
 		Stream: !isFalsy(os.Getenv("ARTEX_LLM_STREAM")),
+		// Reasoning output format (Norma reasoning_format); trimmed+lowercased so a
+		// stray "Parsed " or " HIDDEN" normalizes. "" = don't send the field.
+		ReasoningFormat: strings.ToLower(strings.TrimSpace(os.Getenv("ARTEX_LLM_REASONING_FORMAT"))),
 	}
 	switch prov {
 	case "openai":
@@ -323,13 +336,14 @@ func FromEnv() (Config, bool) {
 // anthropic; model defaults per provider). Inputs are trimmed and the base URL
 // is normalized to the API base the provider expects (the provider appends the
 // endpoint path itself), so a full endpoint URL is tolerated.
-func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
+func ConfigFrom(provider, model, baseURL, apiKey, proxy, reasoningFormat string) Config {
 	c := Config{
-		Model:   strings.TrimSpace(model),
-		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		APIKey:  strings.TrimSpace(apiKey),
-		Proxy:   strings.TrimSpace(proxy),
-		Stream:  true, // streaming by default; the caller overrides per profile
+		Model:           strings.TrimSpace(model),
+		BaseURL:         strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		APIKey:          strings.TrimSpace(apiKey),
+		Proxy:           strings.TrimSpace(proxy),
+		Stream:          true, // streaming by default; the caller overrides per profile
+		ReasoningFormat: strings.ToLower(strings.TrimSpace(reasoningFormat)),
 	}
 	switch strings.TrimSpace(provider) {
 	case "openai":
@@ -477,6 +491,9 @@ func (c Config) NewProvider() (llm.Provider, error) {
 	// effort, both, or neither.
 	lc.ThinkingType = c.ThinkingType
 	lc.ReasoningEffort = c.ReasoningEffort
+	// How the reasoning channel is returned (parsed/hidden/raw); "" = don't send.
+	// EchoReasoning stays at its zero value (false) for every ARTEX profile.
+	lc.ReasoningFormat = c.ReasoningFormat
 	// Field-name selection for the output cap (empty = use max_tokens). The cap's
 	// VALUE is not here: it travels per round with agentcore.Options.MaxTokens; the
 	// provider only decides which key to put it under.

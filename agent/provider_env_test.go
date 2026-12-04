@@ -63,7 +63,7 @@ func TestFromEnvDefaultAnthropicModelIsSonnet(t *testing.T) {
 	if !ok || c.Model != "claude-sonnet-5-5" {
 		t.Fatalf("model=%q ok=%v, want claude-sonnet-5-5", c.Model, ok)
 	}
-	if got := ConfigFrom("anthropic", "", "", "k", "").Model; got != "claude-sonnet-5-5" {
+	if got := ConfigFrom("anthropic", "", "", "k", "", "").Model; got != "claude-sonnet-5-5" {
 		t.Fatalf("ConfigFrom default model=%q, want claude-sonnet-5-5", got)
 	}
 }
@@ -75,7 +75,37 @@ func TestFromEnvExplicitAnthropicModelWins(t *testing.T) {
 	if c, _ := FromEnv(); c.Model != "claude-opus-4-8" {
 		t.Fatalf("model=%q, want the explicit claude-opus-4-8", c.Model)
 	}
-	if got := ConfigFrom("anthropic", "claude-opus-4-8", "", "k", "").Model; got != "claude-opus-4-8" {
+	if got := ConfigFrom("anthropic", "claude-opus-4-8", "", "k", "", "").Model; got != "claude-opus-4-8" {
 		t.Fatalf("ConfigFrom model=%q, want claude-opus-4-8", got)
+	}
+}
+
+// ARTEX_LLM_REASONING_FORMAT surfaces Norma's reasoning_format per profile: a
+// Groq reasoning model needs "parsed"/"hidden" so the reasoning text is split out
+// instead of breaking tool calls. Value is trimmed and lowercased; unset = "".
+func TestFromEnvReasoningFormat(t *testing.T) {
+	t.Setenv("ARTEX_LLM_PROVIDER", "anthropic")
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant")
+	t.Setenv("ARTEX_LLM_MODEL", "")
+
+	t.Setenv("ARTEX_LLM_REASONING_FORMAT", "")
+	if c, _ := FromEnv(); c.ReasoningFormat != "" {
+		t.Fatalf("unset reasoning format=%q, want empty", c.ReasoningFormat)
+	}
+
+	t.Setenv("ARTEX_LLM_REASONING_FORMAT", "  Parsed ")
+	if c, _ := FromEnv(); c.ReasoningFormat != "parsed" {
+		t.Fatalf("reasoning format=%q, want parsed (trimmed+lowercased)", c.ReasoningFormat)
+	}
+}
+
+// ConfigFrom threads reasoning_format through verbatim (the UI already supplies
+// the normalized value), so a saved profile's choice reaches NewProvider.
+func TestConfigFromThreadsReasoningFormat(t *testing.T) {
+	if got := ConfigFrom("openai", "m", "", "k", "", "hidden").ReasoningFormat; got != "hidden" {
+		t.Fatalf("ConfigFrom reasoning format=%q, want hidden", got)
+	}
+	if got := ConfigFrom("openai", "m", "", "k", "", "").ReasoningFormat; got != "" {
+		t.Fatalf("ConfigFrom default reasoning format=%q, want empty", got)
 	}
 }

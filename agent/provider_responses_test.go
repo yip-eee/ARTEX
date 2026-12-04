@@ -11,7 +11,7 @@ import (
 // back to the API base, and Provider() round-trips the short name. NewProvider
 // must build a working provider for it.
 func TestConfigFromOpenAIResponses(t *testing.T) {
-	c := ConfigFrom("openai-responses", "gpt-5", "https://gw.example/v1/responses", "sk-x", "")
+	c := ConfigFrom("openai-responses", "gpt-5", "https://gw.example/v1/responses", "sk-x", "", "")
 	if c.Format != llm.FormatOpenAIResponses {
 		t.Fatalf("format=%v, want FormatOpenAIResponses", c.Format)
 	}
@@ -35,10 +35,10 @@ func TestConfigFromOpenAIResponses(t *testing.T) {
 // An explicitly chosen model is kept as is.
 func TestOpenAIResponsesDefaultModel(t *testing.T) {
 	const want = "gpt-6.2-sol"
-	if c := ConfigFrom("openai-responses", "", "", "sk-x", ""); c.Model != want {
+	if c := ConfigFrom("openai-responses", "", "", "sk-x", "", ""); c.Model != want {
 		t.Fatalf("ConfigFrom default model=%q, want %q", c.Model, want)
 	}
-	if c := ConfigFrom("openai-responses", " gpt-5 ", "", "sk-x", ""); c.Model != "gpt-5" {
+	if c := ConfigFrom("openai-responses", " gpt-5 ", "", "sk-x", "", ""); c.Model != "gpt-5" {
 		t.Fatalf("ConfigFrom explicit model=%q, want gpt-5 kept", c.Model)
 	}
 

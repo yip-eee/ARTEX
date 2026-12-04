@@ -90,6 +90,13 @@ const EFFORT_LEVELS: { value: string; label: string }[] = [
   { value: "xhigh", label: "xhigh" },
   { value: "max", label: "max" },
 ];
+// How a reasoning model returns its thinking (OpenAI-compatible reasoning_format). NONE ↔ "" (auto); Groq needs parsed/hidden with tools.
+const REASONING_FORMATS: { value: string; label: string }[] = [
+  { value: NONE, label: t("Auto (default)") },
+  { value: "parsed", label: "parsed" },
+  { value: "hidden", label: "hidden" },
+  { value: "raw", label: "raw" },
+];
 
 function cooldownText(secs: number) {
   if (secs <= 0) return "";
@@ -366,6 +373,7 @@ function profileFormOf(profile: LLMProfile | null): ProfileForm {
     },
     thinkingType: fromStore(profile?.thinking_type),
     effort: fromStore(profile?.reasoning_effort),
+    reasoningFormat: fromStore(profile?.reasoning_format),
     priority: String(profile?.priority ?? 0),
     poolExclude: profile?.pool_exclude ?? false,
     streaming: profile?.streaming ?? true,
@@ -409,6 +417,7 @@ function ProfileSheet({
     prices,
     thinkingType,
     effort,
+    reasoningFormat,
     priority,
     poolExclude,
     streaming,
@@ -483,6 +492,7 @@ function ProfileSheet({
         customHeaders,
         // Test with the output-cap key the profile would actually send (OpenAI reasoning models reject max_tokens).
         format === "openai" ? toStore(maxTokensField) : "",
+        toStore(reasoningFormat),
       );
       // Show the reply too: only when the model demonstrably spoke is this the same as working inside a session.
       if (r.ok)
@@ -529,6 +539,7 @@ function ProfileSheet({
         price_cache_write_per_m: Math.max(0, Number(prices.cacheWrite) || 0),
         thinking_type: toStore(thinkingType),
         reasoning_effort: toStore(effort),
+        reasoning_format: toStore(reasoningFormat),
         priority: Number(priority) || 0,
         pool_exclude: poolExclude,
         streaming,
@@ -1007,6 +1018,28 @@ function ProfileSheet({
                 </SelectTrigger>
                 <SelectContent>
                   {EFFORT_LEVELS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center justify-between gap-4 border-t pt-3">
+              <div className="grid gap-0.5">
+                <Label className="text-sm">{t("Reasoning format · reasoning_format")}</Label>
+                <p className="text-muted-foreground text-xs">
+                  {t(
+                    "How a reasoning model returns its thinking (OpenAI-compatible reasoning_format). Groq needs parsed or hidden with tool use; raw is auto-downgraded to parsed. Leave Auto for non-reasoning models.",
+                  )}
+                </p>
+              </div>
+              <Select value={reasoningFormat} onValueChange={(v) => setField({ reasoningFormat: v })}>
+                <SelectTrigger className="w-32 shrink-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {REASONING_FORMATS.map((o) => (
                     <SelectItem key={o.value} value={o.value}>
                       {o.label}
                     </SelectItem>

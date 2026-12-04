@@ -2250,12 +2250,12 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	p.UserAgent = ua
 	// The endpoint and proxy pass the connection test's guard; the run-time
 	// client enforces it again on every request (guardModelConfig).
-	if err := s.checkModelRoute(r.Context(), agent.ConfigFrom(p.Format, p.Model, p.BaseURL, "", p.Proxy)); err != nil {
+	if err := s.checkModelRoute(r.Context(), agent.ConfigFrom(p.Format, p.Model, p.BaseURL, "", p.Proxy, "")); err != nil {
 		writeErr(w, 400, err.Error())
 		return
 	}
 	if p.Format == "bedrock-gateway" {
-		validate := agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy)
+		validate := agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy, "")
 		validate.CustomHeaders = p.CustomHeaders
 		if p.ID != 0 {
 			stored, _ := pg.ProfileByID(p.ID)

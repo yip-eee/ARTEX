@@ -21,7 +21,7 @@ func TestGuardModelConfigChecksEveryDial(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	cfg := s.guardModelConfig(agent.ConfigFrom("openai", "probe-model", "https://model.example/v1", "synthetic-key", ""))
+	cfg := s.guardModelConfig(agent.ConfigFrom("openai", "probe-model", "https://model.example/v1", "synthetic-key", "", ""))
 	tr, ok := cfg.HTTPTransport.(*guardedModelTransport)
 	if !ok || cfg.RedirectPolicy == nil {
 		t.Fatalf("guarded config has transport %T, redirect policy %v", cfg.HTTPTransport, cfg.RedirectPolicy)
@@ -35,7 +35,7 @@ func TestGuardModelConfigChecksEveryDial(t *testing.T) {
 	}
 
 	t.Setenv(LLMPrivateEndpointsEnv, fake.Listener.Addr().String())
-	cfg = s.guardModelConfig(agent.ConfigFrom("openai", "probe-model", fake.URL+"/v1", "synthetic-key", ""))
+	cfg = s.guardModelConfig(agent.ConfigFrom("openai", "probe-model", fake.URL+"/v1", "synthetic-key", "", ""))
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, fake.URL+"/v1/models", nil)
 	resp, err := cfg.HTTPTransport.RoundTrip(req)
 	if err != nil {
@@ -48,7 +48,7 @@ func TestGuardModelConfigChecksEveryDial(t *testing.T) {
 // as by the connection test, and every request through it is refused.
 func TestModelRouteRefusesSOCKSProxy(t *testing.T) {
 	s := &Server{modelLookupIP: publicLookup}
-	cfg := agent.ConfigFrom("openai", "probe-model", "", "synthetic-key", "socks5://proxy.example:1080")
+	cfg := agent.ConfigFrom("openai", "probe-model", "", "synthetic-key", "socks5://proxy.example:1080", "")
 	if err := s.checkModelRoute(context.Background(), cfg); err == nil {
 		t.Fatal("a SOCKS5 proxy passed the save check")
 	}
@@ -62,7 +62,7 @@ func TestModelRouteRefusesSOCKSProxy(t *testing.T) {
 // the model client does without the guard.
 func TestGuardModelConfigKeepsRedirectsOnOrigin(t *testing.T) {
 	s := &Server{modelLookupIP: publicLookup}
-	cfg := s.guardModelConfig(agent.ConfigFrom("openai", "probe-model", "https://model.example/v1", "synthetic-key", ""))
+	cfg := s.guardModelConfig(agent.ConfigFrom("openai", "probe-model", "https://model.example/v1", "synthetic-key", "", ""))
 	from := &http.Request{URL: &url.URL{Scheme: "https", Host: "model.example", Path: "/v1/chat/completions"}}
 	to := &http.Request{URL: &url.URL{Scheme: "https", Host: "other.example", Path: "/v1/chat/completions"}}
 	to = to.WithContext(context.Background())

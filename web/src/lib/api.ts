@@ -1176,6 +1176,7 @@ export const api = {
     user_agent = "", // non-empty = the test overrides the User-Agent header with this value
     custom_headers = "",
     max_tokens_field?: string, // ""=max_tokens | "max_completion_tokens"; omitted = the stored profile's choice
+    reasoning_format = "", // ""=auto | "parsed" | "hidden" | "raw"; mirrors production so a format the model rejects fails the test
   ) =>
     // reply = the model's actual reply (truncated); the backend marks a profile that replies with nothing as failed
     post<{ ok: boolean; error?: string; latency_ms?: number; model?: string; reply?: string }>("/llm/test", {
@@ -1192,6 +1193,7 @@ export const api = {
       user_agent,
       custom_headers,
       max_tokens_field,
+      reasoning_format,
     }),
   llmProfiles: () => get<{ profiles: LLMProfile[] }>("/llm/profiles").then((r) => arr(r.profiles)),
   saveLLMProfile: (p: {
@@ -1212,6 +1214,7 @@ export const api = {
     price_cache_write_per_m?: number;
     thinking_type?: string; // ""(not sent)|"disabled"|"enabled"
     reasoning_effort?: string; // ""(not sent)|"low"|"medium"|"high"|"xhigh"|"max"
+    reasoning_format?: string; // ""(auto)|"parsed"|"hidden"|"raw"
     priority?: number; // pool order position; higher is used first
     pool_exclude?: boolean; // true = not a failover target
     streaming?: boolean; // true (default) = streaming | false = non-streaming

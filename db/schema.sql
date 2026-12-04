@@ -385,6 +385,8 @@ CREATE TABLE IF NOT EXISTS llm_profiles (
     -- Thinking params are split into two independent fields: thinking_type=thinking toggle (''/disabled/enabled),
     -- reasoning_effort=thinking effort (''/low/medium/high/xhigh/max); the two are independent.
     reasoning_effort TEXT NOT NULL DEFAULT '',
+    -- reasoning_format=how a reasoning model returns its thinking (''/parsed/hidden/raw); maps to Norma's reasoning_format (Groq needs parsed/hidden with tools).
+    reasoning_format TEXT NOT NULL DEFAULT '',
     thinking_type    TEXT NOT NULL DEFAULT '',
     is_default       BOOLEAN NOT NULL DEFAULT false,
     -- Rotation (failover) parameters, see the LLM rotation design doc:

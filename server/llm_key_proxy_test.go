@@ -24,7 +24,7 @@ func TestLLMTestDoesNotSendSavedCredentialsThroughChangedProxy(t *testing.T) {
 	}))
 	t.Cleanup(proxy.Close)
 	// The fake endpoint and proxy listen on loopback (test-only guard seam).
-	s := &Server{llmCfg: agent.ConfigFrom("bedrock-gateway", "m", endpoint.URL, "saved-key", ""), allowLoopbackModels: true}
+	s := &Server{llmCfg: agent.ConfigFrom("bedrock-gateway", "m", endpoint.URL, "saved-key", "", ""), allowLoopbackModels: true}
 	s.llmCfg.CustomHeaders = "X-Route-Secret: saved-header"
 	form := map[string]any{"provider": "bedrock-gateway", "model": "m", "base_url": endpoint.URL, "proxy": proxy.URL, "streaming": false}
 	resp := postJSON(t, s.testLLM, "/api/llm/test", form)
