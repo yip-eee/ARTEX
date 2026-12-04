@@ -28,7 +28,7 @@ func TestConfigFromOpenAICompatibleBaseURL(t *testing.T) {
 		{"host and port", "http://127.0.0.1:4000/v1", "http://127.0.0.1:4000/v1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := ConfigFrom("openai", "custom-model-name", tc.in, "sk-x", "")
+			c := ConfigFrom("openai", "custom-model-name", tc.in, "sk-x", "", "")
 			if c.Format != llm.FormatOpenAI {
 				t.Fatalf("format=%v, want FormatOpenAI", c.Format)
 			}
@@ -58,7 +58,7 @@ func TestConfigFromOpenAICompatibleBaseURL(t *testing.T) {
 // self-hosted profile from reaching the public endpoint; see the follow-up filed
 // against this behaviour.
 func TestConfigFromOpenAIEmptyBaseURLKeepsPublicDefault(t *testing.T) {
-	c := ConfigFrom("openai", "custom-model-name", "", "sk-x", "")
+	c := ConfigFrom("openai", "custom-model-name", "", "sk-x", "", "")
 	if c.Format != llm.FormatOpenAI {
 		t.Fatalf("format=%v, want FormatOpenAI", c.Format)
 	}

@@ -18,7 +18,7 @@ import (
 // ConfigFrom("ollama", ...) must normalize to the keyless sentinel with our own
 // defaults, never the SDK's OpenAI-public-endpoint fallback.
 func TestOllamaConfigFromKeylessDefaults(t *testing.T) {
-	c := agent.ConfigFrom("ollama", "", "", "", "")
+	c := agent.ConfigFrom("ollama", "", "", "", "", "")
 	if c.Format != agent.FormatOllama {
 		t.Fatalf("format=%v, want FormatOllama", c.Format)
 	}
@@ -35,18 +35,18 @@ func TestOllamaConfigFromKeylessDefaults(t *testing.T) {
 		t.Fatal("ollama must not require an API key")
 	}
 	// A full endpoint URL is tolerated (the provider appends /chat/completions).
-	e := agent.ConfigFrom("ollama", "llama3.2", "http://box:11434/v1/chat/completions", "", "")
+	e := agent.ConfigFrom("ollama", "llama3.2", "http://box:11434/v1/chat/completions", "", "", "")
 	if e.BaseURL != "http://box:11434/v1" {
 		t.Fatalf("full endpoint URL not normalized: %q", e.BaseURL)
 	}
 	// A custom key is preserved (e.g. an authenticated Ollama gateway).
-	k := agent.ConfigFrom("ollama", "m", "http://box:11434", "ollama-secret", "")
+	k := agent.ConfigFrom("ollama", "m", "http://box:11434", "ollama-secret", "", "")
 	if k.APIKey != "ollama-secret" {
 		t.Fatalf("custom key lost: %q", k.APIKey)
 	}
 	// The natural Ollama URL has no /v1, but the provider appends
 	// /chat/completions, so the base must be normalized to the /v1 root.
-	n := agent.ConfigFrom("ollama", "m", "http://box:11434", "", "")
+	n := agent.ConfigFrom("ollama", "m", "http://box:11434", "", "", "")
 	if n.BaseURL != "http://box:11434/v1" {
 		t.Fatalf("bare host URL not normalized: %q", n.BaseURL)
 	}
@@ -70,7 +70,7 @@ func TestOllamaProviderWiresOpenAIProtocol(t *testing.T) {
 	}))
 	t.Cleanup(fake.Close)
 
-	cfg := agent.ConfigFrom("ollama", "llama3.2", fake.URL, "", "")
+	cfg := agent.ConfigFrom("ollama", "llama3.2", fake.URL, "", "", "")
 	cfg.Stream = false // non-streaming: the fake answers one plain JSON body
 	prov, err := cfg.NewProvider()
 	if err != nil {

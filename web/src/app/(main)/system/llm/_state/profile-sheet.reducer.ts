@@ -29,6 +29,8 @@ export type ProfileForm = {
   prices: { input: string; output: string; cacheRead: string; cacheWrite: string };
   thinkingType: string;
   effort: string;
+  /** How a reasoning model returns thinking: ""(auto)|parsed|hidden|raw. */
+  reasoningFormat: string;
   /** Pool order; higher = tried earlier. */
   priority: string;
   poolExclude: boolean;

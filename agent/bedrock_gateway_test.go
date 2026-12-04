@@ -75,7 +75,7 @@ func TestBedrockGatewayCompleteAndStream(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL+"/bedrock", token, "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL+"/bedrock", token, "", "")
 	cfg.CustomHeaders = "X-Example-Route: demo"
 	p, err := cfg.NewProvider()
 	if err != nil {
@@ -111,7 +111,7 @@ func TestBedrockGatewayStreamExceptionIsAnError(t *testing.T) {
 		_ = eventstream.NewEncoder().Encode(w, eventstream.Message{Headers: eventstream.Headers{{Name: ":message-type", Value: eventstream.StringValue("exception")}, {Name: ":event-type", Value: eventstream.StringValue("validationException")}}, Payload: []byte(`{"message":"synthetic-secret"}`)})
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +137,7 @@ func TestBedrockGatewayErrorBodyIsRedacted(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"echoed synthetic-token and private-route"}`))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL+"/private-route", "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL+"/private-route", "synthetic-token", "", "")
 	cfg.Stream = false
 	_, _, err := TestConnection(context.Background(), cfg)
 	if err == nil || !strings.Contains(err.Error(), "HTTP 401") || strings.Contains(err.Error(), "synthetic-token") || strings.Contains(err.Error(), "private-route") {
@@ -187,7 +187,7 @@ func TestBedrockGatewayDoesNotFollowRedirectWithToken(t *testing.T) {
 		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
 	}))
 	defer first.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", first.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", first.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestBedrockGatewayEscapesModelARN(t *testing.T) {
 		_, _ = w.Write([]byte(`{"type":"message","content":[{"type":"text","text":"OK"}],"stop_reason":"end_turn"}`))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", model, server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", model, server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestBedrockGatewayChatCompletionCompleteAndStream(t *testing.T) {
 		_, _ = w.Write([]byte(okBody))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -280,7 +280,7 @@ func TestBedrockGatewayChatCompletionChunkStream(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -317,7 +317,7 @@ func TestBedrockGatewayChatCompletionToolCall(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -351,7 +351,7 @@ func TestBedrockGatewayConnectionErrorIsRedacted(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
 	baseURL := server.URL + "/synthetic-secret-path"
 	server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", baseURL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", baseURL, "synthetic-token", "", "")
 	cfg.Stream = false
 	cfg.Retry.ConnectAttempts = -1
 	_, _, err := TestConnection(context.Background(), cfg)
@@ -367,7 +367,7 @@ func TestBedrockGatewayReasoningOnlyConnectionError(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	cfg.Stream = false
 	_, _, err := TestConnection(context.Background(), cfg)
 	if err == nil || !strings.Contains(err.Error(), "reasoning") || !strings.Contains(err.Error(), "max_tokens") || strings.Contains(err.Error(), "still thinking") {
@@ -381,7 +381,7 @@ func TestBedrockGatewayUnexpectedShapeIsStructural(t *testing.T) {
 		_, _ = w.Write([]byte(`{"secret":"synthetic-token","object":"weird"}`))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	cfg.Stream = false
 	_, _, err := TestConnection(context.Background(), cfg)
 	if err == nil || !strings.Contains(err.Error(), "chat completion") || !strings.Contains(err.Error(), "object=weird") || strings.Contains(err.Error(), "synthetic-token") {
@@ -408,7 +408,7 @@ func TestBedrockGatewayRetriesChatCompletionRequest(t *testing.T) {
 		_, _ = w.Write([]byte(okBody))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -476,7 +476,7 @@ func TestBedrockGatewayChatRequestRejectionStaysRedacted(t *testing.T) {
 		_, _ = w.Write([]byte(`{"message":"rejected synthetic-secret"}`))
 	}))
 	defer server.Close()
-	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "")
+	cfg := ConfigFrom("bedrock-gateway", "test.model", server.URL, "synthetic-token", "", "")
 	p, err := cfg.NewProvider()
 	if err != nil {
 		t.Fatal(err)
@@ -493,9 +493,9 @@ func TestBedrockGatewayChatRequestRejectionStaysRedacted(t *testing.T) {
 
 func TestBedrockGatewayRejectsUnsafeConfig(t *testing.T) {
 	for _, cfg := range []Config{
-		ConfigFrom("bedrock-gateway", "model", "", "token", ""),
-		ConfigFrom("bedrock-gateway", "model", "https://example.com", "", ""),
-		ConfigFrom("bedrock-gateway", "model", "https://example.com", "token", ""),
+		ConfigFrom("bedrock-gateway", "model", "", "token", "", ""),
+		ConfigFrom("bedrock-gateway", "model", "https://example.com", "", "", ""),
+		ConfigFrom("bedrock-gateway", "model", "https://example.com", "token", "", ""),
 	} {
 		if cfg.BaseURL != "" && cfg.APIKey != "" {
 			cfg.CustomHeaders = "Authorization: stolen"

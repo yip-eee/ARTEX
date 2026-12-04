@@ -64,7 +64,7 @@ func TestLLMTestGlobalKeyOnlyForGlobalEndpoint(t *testing.T) {
 	saved, savedHits, savedKey := keyRecorder(t)
 	other, otherHits, _ := keyRecorder(t)
 	s := &Server{allowLoopbackModels: true} // the fake endpoints listen on loopback (test-only guard seam)
-	s.llmCfg = agent.ConfigFrom("anthropic", "m", saved.URL, "global-secret", "")
+	s.llmCfg = agent.ConfigFrom("anthropic", "m", saved.URL, "global-secret", "", "")
 
 	resp := postJSON(t, s.testLLM, "/api/llm/test", map[string]any{
 		"provider": "anthropic", "model": "m", "base_url": other.URL, "api_key": "", "streaming": false,

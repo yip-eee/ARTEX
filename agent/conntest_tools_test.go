@@ -21,7 +21,7 @@ func TestConnectionSendsNoTools(t *testing.T) {
 	}))
 	defer server.Close()
 
-	cfg := ConfigFrom("ollama", "m", server.URL+"/v1", "", "")
+	cfg := ConfigFrom("ollama", "m", server.URL+"/v1", "", "", "")
 	cfg.Stream = false
 	_, reply, err := TestConnection(context.Background(), cfg)
 	if err != nil || reply != "OK" {
@@ -98,7 +98,7 @@ func TestConnectionRejectsToolCallsAndWhitespaceReplies(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			cfg := ConfigFrom("ollama", "baronllm", srv.URL+"/v1", "", "")
+			cfg := ConfigFrom("ollama", "baronllm", srv.URL+"/v1", "", "", "")
 			cfg.Stream = tc.stream
 			_, reply, err := TestConnection(context.Background(), cfg)
 			if err == nil {

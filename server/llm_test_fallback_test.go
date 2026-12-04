@@ -89,7 +89,7 @@ func TestLLMTestStoredKeyFallbackIsTrimmed(t *testing.T) {
 // key they would send for the same stored profile.
 func TestLLMTestFallbackMatchesRuntimeNormalization(t *testing.T) {
 	const raw = " k1 \n"
-	runtime := agent.ConfigFrom("anthropic", "m", "https://x.example", raw, "")
+	runtime := agent.ConfigFrom("anthropic", "m", "https://x.example", raw, "", "")
 	if runtime.APIKey != "k1" {
 		t.Fatalf("ConfigFrom trims: %q", runtime.APIKey)
 	}
