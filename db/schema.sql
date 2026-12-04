@@ -575,6 +575,14 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS queued BOOLEAN NOT NULL DEFAULT false
 -- and open add_task_scope/list_untested_assets to the agent; false=all off (see task_scope.go).
 -- Existing tasks default to true to keep prior behavior; company associations (task_scope kind=company) are unaffected by this switch.
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS coverage_enabled BOOLEAN NOT NULL DEFAULT true;
+-- Execution mode (Part D hybrid): who runs this task's worker intents.
+--   internal (default) = ARTEX's own workers execute every intent (unchanged behaviour).
+--   external           = every intent is queued for an external executor (user-run Claude Code) to pull; no internal worker runs.
+--   hybrid             = intents tagged executor=external in their payload are queued for the external executor; the rest run internally.
+-- Old databases backfill to 'internal', so behaviour is unchanged until a task opts in.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS execution_mode TEXT NOT NULL DEFAULT 'internal';
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_execution_mode_chk;
+ALTER TABLE tasks ADD CONSTRAINT tasks_execution_mode_chk CHECK (execution_mode IN ('internal','external','hybrid'));
 -- queued_at makes admission FIFO reflect the actual enqueue order rather than the
 -- task creation order. queue_mode distinguishes first bootstrap from resuming an
 -- exploration that already owns goals/history.

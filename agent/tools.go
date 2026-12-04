@@ -343,6 +343,17 @@ func (t *ToolSet) AddHintTool() actool.CoreTool            { return t.addHint() 
 func (t *ToolSet) SetGoalsTool() actool.CoreTool           { return t.setGoals() }
 func (t *ToolSet) SetConstraintsTool() actool.CoreTool     { return t.setConstraints() }
 
+// Write-tool accessors for the external executor (Part D). The MCP executor tools
+// build a ToolSet bound to the pulled intent's task store, then Call these so an
+// external Claude Code session's report_finding/insert_assets/record_fact reuse
+// the exact in-task graph writers. Like the read accessors above, these do not
+// deref ToolContext, so Call(…, nil) is safe. The caller sets SetTaskID and
+// SetOwnerNode(intentID) first, and binds the write to the intent it holds a
+// lease for (see server/mcpserver_executor.go).
+func (t *ToolSet) ReportFindingTool() actool.CoreTool { return t.addFinding() }
+func (t *ToolSet) InsertAssetsTool() actool.CoreTool  { return t.insertAssets() }
+func (t *ToolSet) RecordFactTool() actool.CoreTool    { return t.recordFact() }
+
 // SetEnrich wires the async enrichment engine (DNS/HTTP auto-completion).
 func (t *ToolSet) SetEnrich(e EnrichTrigger) { t.enrich = e }
 
