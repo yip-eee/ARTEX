@@ -116,6 +116,15 @@ type Config struct {
 	// to "reasoning_effort"; for Anthropic to "output_config":{"effort":...}.
 	// Typical values: low / medium / high / max.
 	ReasoningEffort string
+	// EchoReasoning, when true, replays each prior assistant turn's thinking back
+	// to the provider as "reasoning_content" (FormatOpenAI / Chat Completions).
+	// This is needed ONLY by DeepSeek-style providers that are stateful about
+	// reasoning and reject a thinking turn whose reasoning_content is absent.
+	// Default false: stateless OpenAI-compatible gateways such as Groq do not
+	// require it, and replaying it both risks request rejection (an unprocessed
+	// field) and grows the prompt without bound as reasoning accumulates. The
+	// response-side mapping of reasoning into thinking blocks is unaffected.
+	EchoReasoning bool
 	// MaxTokensField selects which request key carries the output cap on
 	// FormatOpenAI (Chat Completions). "" (default) sends the classic
 	// "max_tokens"; MaxTokensFieldCompletion sends "max_completion_tokens"

@@ -192,7 +192,7 @@ func TestToOpenAIMessagesThreadsToolResults(t *testing.T) {
 		}},
 		{Role: RoleUser, Content: []ContentBlock{ToolResultText("c1", "file.txt", false)}},
 	}
-	oa := toOpenAIMessages("sys", msgs)
+	oa := toOpenAIMessages("sys", msgs, true)
 	if len(oa) != 4 || oa[0].Role != "system" || oa[2].Role != "assistant" || oa[3].Role != "tool" {
 		t.Fatalf("roles=%+v", oa)
 	}
@@ -214,7 +214,7 @@ func TestToOpenAIMessagesKeepsThinkingOnlyAssistant(t *testing.T) {
 		}},
 		UserText("still there?"),
 	}
-	oa := toOpenAIMessages("", msgs)
+	oa := toOpenAIMessages("", msgs, true)
 	// All three turns survive (the assistant is kept, not dropped).
 	if len(oa) != 3 || oa[1].Role != "assistant" {
 		t.Fatalf("want 3 messages with assistant kept, got %d: %+v", len(oa), oa)
@@ -240,7 +240,7 @@ func TestToOpenAIMessagesPassesReasoningWithText(t *testing.T) {
 		}},
 		UserText("next"),
 	}
-	oa := toOpenAIMessages("", msgs)
+	oa := toOpenAIMessages("", msgs, true)
 	if oa[1].Role != "assistant" || oa[1].Content != "the answer" {
 		t.Fatalf("content wrong: %+v", oa[1])
 	}

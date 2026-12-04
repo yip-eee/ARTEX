@@ -31,7 +31,7 @@ func TestSanitizeDropsUnansweredToolCall(t *testing.T) {
 		{Role: "assistant", ToolCalls: []oaToolCall{oaCall("a"), oaCall("b")}},
 		{Role: "tool", ToolCallID: "a", Content: "ok"},
 	}
-	got := sanitizeOpenAIMessages(msgs, false)
+	got := sanitizeOpenAIMessages(msgs, false, false)
 	if len(got[0].ToolCalls) != 1 || got[0].ToolCalls[0].ID != "a" {
 		t.Fatalf("assistant tool_calls = %+v, want only the answered call a", got[0].ToolCalls)
 	}
@@ -47,7 +47,7 @@ func TestSanitizeDropsOrphanToolResult(t *testing.T) {
 		{Role: "assistant", Content: "hi"},
 		{Role: "tool", ToolCallID: "ghost", Content: "stale"},
 	}
-	got := sanitizeOpenAIMessages(msgs, false)
+	got := sanitizeOpenAIMessages(msgs, false, false)
 	if countRole(got, "tool") != 0 {
 		t.Fatalf("orphan tool result survived: %+v", got)
 	}
@@ -61,7 +61,7 @@ func TestSanitizeFillsReasoningInThinkingMode(t *testing.T) {
 		{Role: "assistant", ToolCalls: []oaToolCall{oaCall("a")}},
 		{Role: "tool", ToolCallID: "a", Content: "ok"},
 	}
-	got := sanitizeOpenAIMessages(msgs, true)
+	got := sanitizeOpenAIMessages(msgs, true, true)
 	if got[0].ReasoningContent == "" {
 		t.Fatalf("thinking-mode assistant with tool_calls must carry reasoning_content")
 	}
@@ -74,7 +74,7 @@ func TestSanitizeNoReasoningFillWhenNotThinking(t *testing.T) {
 		{Role: "assistant", ToolCalls: []oaToolCall{oaCall("a")}},
 		{Role: "tool", ToolCallID: "a", Content: "ok"},
 	}
-	got := sanitizeOpenAIMessages(msgs, false)
+	got := sanitizeOpenAIMessages(msgs, false, true)
 	if got[0].ReasoningContent != "" {
 		t.Fatalf("reasoning_content = %q, want empty when not in thinking mode", got[0].ReasoningContent)
 	}
@@ -87,7 +87,7 @@ func TestSanitizeEmptiedAssistantGainsContent(t *testing.T) {
 	msgs := []oaMessage{
 		{Role: "assistant", ToolCalls: []oaToolCall{oaCall("a")}}, // no tool response
 	}
-	got := sanitizeOpenAIMessages(msgs, false)
+	got := sanitizeOpenAIMessages(msgs, false, false)
 	if len(got[0].ToolCalls) != 0 {
 		t.Fatalf("unanswered call survived: %+v", got[0].ToolCalls)
 	}
@@ -105,7 +105,7 @@ func TestSanitizeLeavesValidTranscriptIntact(t *testing.T) {
 		{Role: "tool", ToolCallID: "a", Content: "ok"},
 		{Role: "assistant", Content: "done"},
 	}
-	got := sanitizeOpenAIMessages(msgs, true)
+	got := sanitizeOpenAIMessages(msgs, true, true)
 	if len(got) != 4 {
 		t.Fatalf("len = %d, want 4 (nothing dropped): %+v", len(got), got)
 	}

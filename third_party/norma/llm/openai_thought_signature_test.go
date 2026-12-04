@@ -50,7 +50,7 @@ func TestToOpenAIMessagesReplaysThoughtSignature(t *testing.T) {
 			{Type: BlockToolUse, ID: "call-1", Name: "graph_overview", Input: []byte(`{}`), ThoughtSignature: "sig-abc"},
 		}},
 	}
-	out := toOpenAIMessages("", msgs)
+	out := toOpenAIMessages("", msgs, true)
 	if len(out) != 1 || len(out[0].ToolCalls) != 1 {
 		t.Fatalf("out=%+v", out)
 	}
@@ -71,7 +71,7 @@ func TestToOpenAIMessagesOmitsExtraContentWhenNoSignature(t *testing.T) {
 			{Type: BlockToolUse, ID: "call-1", Name: "list_files", Input: []byte(`{}`)},
 		}},
 	}
-	out := toOpenAIMessages("", msgs)
+	out := toOpenAIMessages("", msgs, true)
 	tc := out[0].ToolCalls[0]
 	if tc.ExtraContent != nil {
 		t.Fatalf("ExtraContent=%+v, want nil", tc.ExtraContent)

@@ -87,7 +87,12 @@ type oaStreamOpts struct {
 // toOpenAIMessages flattens the unified model into OpenAI's role-based format:
 // assistant tool_use → tool_calls; user-embedded tool_result → standalone
 // role:tool messages; system prompt → leading system message (FR-03.6).
-func toOpenAIMessages(system string, msgs []Message) []oaMessage {
+//
+// echoReasoning gates whether a prior assistant turn's thinking is replayed as
+// reasoning_content. Only DeepSeek-style providers require it; stateless ones
+// (Groq) reject or ignore it and it grows the prompt unboundedly, so the default
+// (false) drops it while keeping the turn's text and tool_calls intact.
+func toOpenAIMessages(system string, msgs []Message, echoReasoning bool) []oaMessage {
 	out := make([]oaMessage, 0, len(msgs)+1)
 	if system != "" {
 		out = append(out, oaMessage{Role: "system", Content: system})
@@ -127,7 +132,10 @@ func toOpenAIMessages(system string, msgs []Message) []oaMessage {
 				}
 			}
 			om.Content = text.String()
-			if s := reasoning.String(); s != "" {
+			// Replay reasoning_content only when the provider requires it; a
+			// stateless gateway (Groq) does not, and echoing it risks rejection and
+			// wastes tokens. The turn's text and tool_calls are kept regardless.
+			if s := reasoning.String(); s != "" && echoReasoning {
 				om.ReasoningContent = s
 			}
 			// OpenAI requires every assistant message to carry content or
@@ -187,7 +195,12 @@ const reasoningElidedPlaceholder = "(reasoning elided by context compaction)"
 // It is a defensive backstop, not the primary repair: the fixes that keep the
 // real content whole upstream should mean the placeholder path never runs. The
 // input slice is mutated in place and also returned.
-func sanitizeOpenAIMessages(msgs []oaMessage, thinking bool) []oaMessage {
+//
+// echoReasoning gates the placeholder-injection branch: when reasoning is not
+// echoed (the stateless-provider default), toOpenAIMessages has already stripped
+// reasoning_content and injecting a placeholder would re-introduce the very field
+// that path exists to omit, so the branch is skipped.
+func sanitizeOpenAIMessages(msgs []oaMessage, thinking, echoReasoning bool) []oaMessage {
 	// Which tool_call ids actually have a role:tool response.
 	responded := map[string]bool{}
 	for _, m := range msgs {
@@ -207,7 +220,7 @@ func sanitizeOpenAIMessages(msgs []oaMessage, thinking bool) []oaMessage {
 			}
 		}
 		msgs[i].ToolCalls = kept
-		if thinking && len(kept) > 0 && msgs[i].ReasoningContent == "" {
+		if thinking && echoReasoning && len(kept) > 0 && msgs[i].ReasoningContent == "" {
 			msgs[i].ReasoningContent = reasoningElidedPlaceholder
 		}
 		// An assistant message must carry content or tool_calls; a turn emptied by
@@ -256,8 +269,8 @@ func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, 
 	// same providers that then demand reasoning_content be echoed back.
 	thinking := thinkingType != "" || p.cfg.ReasoningEffort != ""
 
-	msgs := toOpenAIMessages(joinSystem(req.System), req.Messages)
-	msgs = sanitizeOpenAIMessages(msgs, thinking)
+	msgs := toOpenAIMessages(joinSystem(req.System), req.Messages, p.cfg.EchoReasoning)
+	msgs = sanitizeOpenAIMessages(msgs, thinking, p.cfg.EchoReasoning)
 
 	body := oaReq{
 		Model:       p.cfg.Model,
