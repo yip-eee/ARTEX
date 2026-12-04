@@ -71,6 +71,7 @@ func (p *anthropicProvider) buildBody(req CompletionRequest, stream bool) ([]byt
 		Stream:        stream,
 		System:        buildAnthropicSystem(req),
 	}
+	applyMessageCacheBoundary(body.Messages, req.MessageCacheBoundary)
 	for _, t := range req.Tools {
 		body.Tools = append(body.Tools, anthropicTool{Name: t.Name, Description: t.Description, InputSchema: t.InputSchema})
 	}
@@ -102,6 +103,30 @@ func buildAnthropicSystem(req CompletionRequest) []anthropicSystemBlock {
 	return []anthropicSystemBlock{
 		{Type: "text", Text: joinSystem(req.System[:b]), CacheControl: map[string]any{"type": "ephemeral"}},
 		{Type: "text", Text: joinSystem(req.System[b:])},
+	}
+}
+
+// applyMessageCacheBoundary marks an ephemeral cache breakpoint on the last
+// non-thinking content block of msgs[boundary-1], so the stable history prefix
+// is cached. boundary is 1-based and clamped to len(msgs); 0 disables. A
+// thinking block can't carry cache_control (its MarshalJSON drops extra keys),
+// so the breakpoint walks back to the last block that can.
+func applyMessageCacheBoundary(msgs []Message, boundary int) {
+	if boundary <= 0 || len(msgs) == 0 {
+		return
+	}
+	idx := boundary
+	if idx > len(msgs) {
+		idx = len(msgs)
+	}
+	idx--
+	blocks := msgs[idx].Content
+	for j := len(blocks) - 1; j >= 0; j-- {
+		if blocks[j].Type == BlockThinking {
+			continue
+		}
+		blocks[j].CacheControl = map[string]any{"type": "ephemeral"}
+		return
 	}
 }
 

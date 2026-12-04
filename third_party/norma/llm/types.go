@@ -85,6 +85,13 @@ type ContentBlock struct {
 	ToolUseID string         `json:"tool_use_id,omitempty"`
 	Content   []ContentBlock `json:"content,omitempty"`
 	IsError   bool           `json:"is_error,omitempty"`
+
+	// CacheControl marks an Anthropic prompt-cache breakpoint on this block
+	// (e.g. {"type":"ephemeral"}). nil = no breakpoint; omitempty keeps it off
+	// the wire otherwise. Only the Anthropic path marshals ContentBlock directly,
+	// so it never reaches an OpenAI-compatible request (toOpenAIMessages ignores
+	// it). cache_control is a valid Anthropic field on content blocks.
+	CacheControl map[string]any `json:"cache_control,omitempty"`
 }
 
 // MarshalJSON keeps the "thinking" key on thinking blocks even when it is
@@ -201,7 +208,13 @@ type CompletionRequest struct {
 	// from per-request dynamic content; providers may set a cache breakpoint
 	// there (FR-02.2). 0 disables.
 	DynamicBoundary int
-	Messages        []Message
+	// MessageCacheBoundary sets an Anthropic prompt-cache breakpoint on the last
+	// (non-thinking) content block of Messages[MessageCacheBoundary-1], so the
+	// stable message-history prefix is read from cache on later turns instead of
+	// re-sent in full. 0 disables (no message breakpoint). Index is 1-based and
+	// clamped to the message count; only the Anthropic path honors it.
+	MessageCacheBoundary int
+	Messages             []Message
 	Tools           []ToolSchema
 	MaxTokens       int
 	Temperature     *float64

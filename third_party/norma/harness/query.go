@@ -360,6 +360,14 @@ func usageDelta(before, after llm.Usage) llm.Usage {
 	}
 }
 
+// messageCacheBoundary chooses the Anthropic message-history cache breakpoint:
+// the last message, so the whole stable history is cached and read back on the
+// next turn instead of re-sent. Only the Anthropic wire honors it; other
+// providers ignore CompletionRequest.MessageCacheBoundary. 0 for an empty list.
+func messageCacheBoundary(msgs []llm.Message) int {
+	return len(msgs)
+}
+
 func countBoundaries(msgs []llm.Message) int {
 	n := 0
 	for _, m := range msgs {
@@ -811,12 +819,13 @@ func (l *loop) streamAndExecute(schemas []llm.ToolSchema) (asst llm.Message, exe
 		msgs = append([]llm.Message{llm.UserText(l.in.SystemReminder)}, msgs...)
 	}
 	req := llm.CompletionRequest{
-		System:          l.in.System,
-		DynamicBoundary: l.in.DynamicBoundary,
-		Messages:        msgs,
-		Tools:           schemas,
-		MaxTokens:       l.maxTokens(),
-		Temperature:     l.in.Temperature,
+		System:               l.in.System,
+		DynamicBoundary:      l.in.DynamicBoundary,
+		MessageCacheBoundary: messageCacheBoundary(msgs),
+		Messages:             msgs,
+		Tools:                schemas,
+		MaxTokens:            l.maxTokens(),
+		Temperature:          l.in.Temperature,
 	}
 	if l.in.NonStreaming {
 		return l.completeAndExecute(req)
