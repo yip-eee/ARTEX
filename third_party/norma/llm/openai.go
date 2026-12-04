@@ -76,6 +76,7 @@ type oaReq struct {
 	Stop                []string      `json:"stop,omitempty"`
 	Thinking            *oaThinking   `json:"thinking,omitempty"`
 	ReasoningEffort     string        `json:"reasoning_effort,omitempty"`
+	ReasoningFormat     string        `json:"reasoning_format,omitempty"`
 	Stream              bool          `json:"stream"`
 	StreamOptions       *oaStreamOpts `json:"stream_options,omitempty"`
 }
@@ -296,6 +297,13 @@ func (p *openaiProvider) buildBody(req CompletionRequest, stream bool) ([]byte, 
 		body.Thinking = &oaThinking{Type: thinkingType}
 	}
 	body.ReasoningEffort = p.cfg.ReasoningEffort // omitempty drops it when unset
+	// reasoning_format is sent as configured (omitempty drops it when unset), with
+	// one safety downgrade: Groq returns a 400 for "raw" reasoning combined with
+	// tool use / JSON mode, so "raw" becomes "parsed" whenever tools are present.
+	body.ReasoningFormat = p.cfg.ReasoningFormat
+	if body.ReasoningFormat == "raw" && len(req.Tools) > 0 {
+		body.ReasoningFormat = "parsed"
+	}
 	for _, t := range req.Tools {
 		var ot oaTool
 		ot.Type = "function"

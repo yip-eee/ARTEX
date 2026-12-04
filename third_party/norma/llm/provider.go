@@ -116,6 +116,14 @@ type Config struct {
 	// to "reasoning_effort"; for Anthropic to "output_config":{"effort":...}.
 	// Typical values: low / medium / high / max.
 	ReasoningEffort string
+	// ReasoningFormat controls how a Groq reasoning model returns its thinking,
+	// via the "reasoning_format" request field (FormatOpenAI / Chat Completions).
+	// "" (default) omits it, so every other profile (anthropic/openai/ollama) is
+	// byte-for-byte unaffected. "parsed" splits reasoning into a separate field,
+	// "hidden" suppresses it, "raw" inlines it in <think> tags. Groq returns a 400
+	// for "raw" together with tool use / JSON mode, so buildBody downgrades "raw"
+	// to "parsed" when the request carries tools.
+	ReasoningFormat string
 	// EchoReasoning, when true, replays each prior assistant turn's thinking back
 	// to the provider as "reasoning_content" (FormatOpenAI / Chat Completions).
 	// This is needed ONLY by DeepSeek-style providers that are stateful about
