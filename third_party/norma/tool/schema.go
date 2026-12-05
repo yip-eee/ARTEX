@@ -81,18 +81,28 @@ func validateValue(schema map[string]any, v any, path string) error {
 	return nil
 }
 
+// toStrings reads a schema array field as []string. A schema built in Go code
+// (tool.Spec.Schema set directly, as every ARTEX tool helper does) commonly
+// holds a native []string, while one that round-tripped through JSON (a
+// decoded tool definition, a schema read back from a file) holds []any with
+// string elements; both are accepted so a required/enum list is enforced
+// either way, instead of silently validating nothing when the Go literal form
+// is used.
 func toStrings(v any) []string {
-	arr, ok := v.([]any)
-	if !ok {
+	switch arr := v.(type) {
+	case []string:
+		return append([]string(nil), arr...)
+	case []any:
+		out := make([]string, 0, len(arr))
+		for _, e := range arr {
+			if s, ok := e.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	default:
 		return nil
 	}
-	out := make([]string, 0, len(arr))
-	for _, e := range arr {
-		if s, ok := e.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 func join(path, key string) string {

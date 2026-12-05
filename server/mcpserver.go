@@ -131,6 +131,21 @@ func mcpDispatch(ctx context.Context, reg *mcpToolRegistry, req mcpRequest) (res
 		if len(args) == 0 {
 			args = json.RawMessage("{}")
 		}
+		// Schema validation (required properties), exactly what the Norma agent
+		// harness enforces in execOne before calling a tool's Run. An MCP caller
+		// goes straight to tool.Call and skipped this: a report_finding missing its
+		// required vulnclass/severity/summary, for example, silently created an
+		// empty, unusable finding. A tool that opts out via AcceptsRawInput (it
+		// parses its own arguments) skips this check here too, matching the harness.
+		if !mcpAcceptsRawInput(tool) {
+			if err := actool.ValidateInput(tool.InputSchema(), args); err != nil {
+				resp.Result = map[string]any{
+					"content": []map[string]any{{"type": "text", "text": "Error: invalid tool input: " + err.Error()}},
+					"isError": true,
+				}
+				return resp, !isNotification
+			}
+		}
 		res, err := tool.Call(ctx, args, &actool.ToolContext{})
 		if err != nil {
 			// A transport/tool error surfaces as an MCP tool result with isError,
@@ -151,6 +166,14 @@ func mcpDispatch(ctx context.Context, reg *mcpToolRegistry, req mcpRequest) (res
 		resp.Error = &mcpError{Code: mcpErrMethodNotFound, Message: "method not found: " + req.Method}
 		return resp, !isNotification
 	}
+}
+
+// mcpAcceptsRawInput reports whether t parses its own arguments and opts out of
+// the schema-required check above, matching how the Norma harness (execOne)
+// discovers the same opt-out.
+func mcpAcceptsRawInput(t actool.CoreTool) bool {
+	r, ok := t.(interface{ AcceptsRawInput() bool })
+	return ok && r.AcceptsRawInput()
 }
 
 // mcpExposedTools is the tool set ARTEX offers over MCP: the orchestration tools
