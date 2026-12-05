@@ -83,10 +83,29 @@ func EnforceIsolation(goos string, p ExecPrivilege, selfTest error, allowUnisola
 		return IsolationStatus{Mode: IsolationIsolated}, nil
 	}
 	if !allowUnisolated {
-		return IsolationStatus{}, fmt.Errorf("agent isolation self-test failed: %v. Startup is fail-closed: fix the isolation error above, or set %s=1 (or pass -%s) for explicit development-only opt-out", selfTest, AllowUnisolatedEnv, DevNoIsolationFlag)
+		return IsolationStatus{}, fmt.Errorf("agent isolation self-test failed: %v. Startup is fail-closed: fix the isolation error above, or set %s=1 (or pass -%s) for explicit development-only opt-out.%s", selfTest, AllowUnisolatedEnv, DevNoIsolationFlag, isolationContainerHint(inContainer()))
 	}
 	logDegradedBanner(selfTest, isolationRequired(goos, p))
 	return IsolationStatus{Mode: IsolationDegraded, Reason: selfTest.Error()}, nil
+}
+
+// inContainer reports whether the server runs inside a Docker container.
+func inContainer() bool {
+	_, err := os.Stat("/.dockerenv")
+	return err == nil
+}
+
+// isolationContainerHint is appended to the fail-closed start error inside a
+// container. docker-compose.yml alone bind-mounts ./keys, ./data and ./skills from
+// the host; on Docker Desktop (macOS, Windows) those mounts cannot carry the
+// ownership the self-test requires, and only docker-compose.desktop.yml swaps them
+// for named volumes. Starting with the base file alone (a plain `docker compose up`)
+// therefore fails here even though the image is fine.
+func isolationContainerHint(in bool) string {
+	if !in {
+		return ""
+	}
+	return " On Docker Desktop (macOS or Windows), start with BOTH compose files: docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d (a plain `docker compose up` uses host bind mounts that fail this check)."
 }
 
 // isolationRequired reports whether the host can isolate agents, so that a failed
