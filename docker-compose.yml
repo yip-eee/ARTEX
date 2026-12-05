@@ -97,6 +97,11 @@ services:
       - "${ARTEX_BIND_ADDR:-127.0.0.1}:8787:8787"
       - "127.0.0.1:8788:8788"
     volumes:
+      # DOCKER DESKTOP (macOS / Windows): do NOT start with this file alone. These host bind
+      # mounts cannot carry the ownership the agent-isolation self-test requires, so the
+      # container exits at startup. Always layer the overlay, which swaps them for named
+      # volumes:  docker compose -f docker-compose.yml -f docker-compose.desktop.yml up -d
+      # (native Linux can use this file as is.)
       # Bind the runtime data directory (traffic index, task files, transcripts, etc.) to data/ in the project root,
       # so it is easy to inspect/back up on the host and survives container rebuilds.
       - ./data:/app/data

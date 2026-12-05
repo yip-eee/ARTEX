@@ -111,3 +111,17 @@ func TestIsolationSelfTestUnavailableWithoutDrop(t *testing.T) {
 		t.Fatal("a disabled drop must fail the self-test")
 	}
 }
+
+// TestIsolationContainerHint: inside a container the hint names the Docker
+// Desktop compose overlay; outside one it adds nothing.
+func TestIsolationContainerHint(t *testing.T) {
+	if got := isolationContainerHint(false); got != "" {
+		t.Fatalf("hint outside a container = %q, want empty", got)
+	}
+	got := isolationContainerHint(true)
+	for _, want := range []string{"docker-compose.desktop.yml", "Docker Desktop"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("hint %q missing %q", got, want)
+		}
+	}
+}
