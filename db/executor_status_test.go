@@ -70,3 +70,48 @@ func TestExecutorQueuesCountsWaitingLeasedExpired(t *testing.T) {
 		t.Fatalf("waiting/leased/expired = %d/%d/%d, want 1/1/1", got.Waiting, got.Leased, got.Expired)
 	}
 }
+
+// TestLastExternalExecutorHeartbeat: claiming an external intent stamps a
+// heartbeat that this reads back, regardless of which credential (API token
+// or console session JWT) the caller used to reach the MCP endpoint — this is
+// the signal LastConnectorActivity alone cannot see.
+func TestLastExternalExecutorHeartbeat(t *testing.T) {
+	d, err := Open(testDSN(t))
+	if err != nil {
+		SkipPGUnavailable(t, err)
+	}
+	defer d.Close()
+
+	before, err := d.LastExternalExecutorHeartbeat()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	task, err := d.CreateTaskWithOptions("exec-heartbeat", "goal", TaskCreateOptions{ExecutionMode: ExecutionModeExternal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.DeleteTask(task.ID)
+	s := d.Exploration(task.ExplorationID)
+	if _, err := s.AddIntent(map[string]any{"summary": "work"}, 5, nil, "planner"); err != nil {
+		t.Fatal(err)
+	}
+	fr, err := s.ReadyFrontier(10)
+	if err != nil || len(fr) != 1 {
+		t.Fatalf("frontier=%d err=%v", len(fr), err)
+	}
+	if tok, err := s.ClaimExternalIntentToken(fr[0].ID, "cc", time.Hour); err != nil || tok == "" {
+		t.Fatalf("claim: %q %v", tok, err)
+	}
+
+	after, err := d.LastExternalExecutorHeartbeat()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after == nil {
+		t.Fatal("expected a heartbeat after claiming an external intent")
+	}
+	if before != nil && !after.After(*before) {
+		t.Fatalf("heartbeat did not advance: before=%v after=%v", before, after)
+	}
+}

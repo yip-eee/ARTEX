@@ -41,7 +41,7 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		switch p {
 		case perm.Public:
 			public = append(public, pattern)
-		case perm.Authenticated:
+		case perm.Authenticated, perm.MCPConnector:
 		default:
 			t.Errorf("%s: unknown permission %v", pattern, p)
 		}
@@ -53,7 +53,10 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		t.Errorf("public routes = %v, want %v", public, want)
 	}
 
-	// requireAuth without a token: a route is served only if it is public.
+	// requireAuth without a token: a route is served only if it is public, or
+	// it is an MCPConnector route — those are exempted from session auth
+	// because they authenticate separately via mcpAuthOK (console session or
+	// MCP-scoped API token), checked downstream in the handler itself.
 	wildcard := regexp.MustCompile(`\{[^}]*\}`)
 	h := s.requireAuth(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
 	for pattern, p := range mux.perms {
@@ -64,7 +67,8 @@ func TestEveryRouteHasPermission(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(method, wildcard.ReplaceAllString(path, "x"), nil))
-		if exempt := rec.Code == 204; exempt != (p == perm.Public) {
+		wantExempt := p == perm.Public || p == perm.MCPConnector
+		if exempt := rec.Code == 204; exempt != wantExempt {
 			t.Errorf("%s: requireAuth exempt=%v, but permission is %v", pattern, exempt, p)
 		}
 	}

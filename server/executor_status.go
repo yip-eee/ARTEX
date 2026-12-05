@@ -29,6 +29,17 @@ func (s *Server) executorStatus(w http.ResponseWriter, _ *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	hb, err := pg.LastExternalExecutorHeartbeat()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	// A session-JWT-authenticated external run never touches api_tokens, so
+	// take whichever signal is more recent: an API-token verify or an actual
+	// lease heartbeat from claimed/renewed external work.
+	if hb != nil && (last == nil || hb.After(*last)) {
+		last = hb
+	}
 	var waiting, leased, expired int
 	for _, q := range queues {
 		waiting += q.Waiting

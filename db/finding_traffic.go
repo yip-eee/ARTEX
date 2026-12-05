@@ -393,12 +393,14 @@ type RecordedFinding struct {
 // transaction should likewise be subject to the caller's cancellation and
 // timeout constraints.
 func RecordFindingTx(ctx context.Context, tx *sql.Tx, in RecordFindingInput, prepared []PreparedTrafficEvidence) (*RecordedFinding, error) {
-	// Required fields are also declared in every caller's tool schema, but that is
-	// enforced only where the caller's transport checks it (the Norma agent harness
-	// does; a raw MCP tools/call did not — see mcpserver.go). Guarding here too means
-	// no caller, present or future, can create an empty, orphaned finding node.
-	if strings.TrimSpace(in.VulnClass) == "" || strings.TrimSpace(in.Severity) == "" || strings.TrimSpace(in.Summary) == "" {
-		return nil, errors.New("a finding requires vulnclass, severity and summary")
+	// severity/summary are also declared required in report_finding's tool schema,
+	// but that is enforced only where the caller's transport checks it (the Norma
+	// agent harness does; a raw MCP tools/call did not — see mcpserver.go).
+	// Guarding here too means no caller, present or future, can create an empty,
+	// orphaned finding node. vulnclass is intentionally not required here: direct
+	// DB callers (legacy archive fixtures, pre-vulnclass data) may still omit it.
+	if strings.TrimSpace(in.Severity) == "" || strings.TrimSpace(in.Summary) == "" {
+		return nil, errors.New("a finding requires severity and summary")
 	}
 	if err := LockTaskEvidenceTx(tx, in.TaskID); err != nil {
 		return nil, err
