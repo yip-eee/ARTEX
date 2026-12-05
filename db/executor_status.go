@@ -51,10 +51,28 @@ ORDER BY t.id DESC`, externalExecutorTag)
 }
 
 // LastConnectorActivity is the most recent use of any live (non-revoked) MCP
-// API token, or nil if none has been used. The dashboard reads it as "the
-// executor connected recently". Session-JWT connectors do not register here.
+// API token, or nil if none has been used. Session-JWT connectors do not
+// register here — see LastExternalExecutorHeartbeat for the signal that does.
 func (d *DB) LastConnectorActivity() (*time.Time, error) {
 	var t *time.Time
 	err := d.QueryRow(`SELECT MAX(last_used_at) FROM api_tokens WHERE revoked_at IS NULL`).Scan(&t)
+	return t, err
+}
+
+// LastExternalExecutorHeartbeat is the most recent lease heartbeat
+// (ClaimExternalIntentToken / RenewExternalLease) across every externally
+// claimed intent still belonging to an unfinished, non-deleted task, or nil
+// if none exists. Unlike LastConnectorActivity, this reflects real executor
+// work regardless of how the caller authenticated to the MCP endpoint — an
+// external/hybrid run driven over a console session JWT (not an artex_pat_
+// API token) never touches api_tokens.last_used_at, but it does claim and
+// renew leases here. Scoped the same way as ExecutorQueues so a long-finished
+// task's last claim, however old, never counts as current activity.
+func (d *DB) LastExternalExecutorHeartbeat() (*time.Time, error) {
+	var t *time.Time
+	err := d.QueryRow(`SELECT MAX(n.last_heartbeat_at) FROM exploration_nodes n
+JOIN tasks t ON t.exploration_id=n.exploration_id
+WHERE n.kind='intent' AND n.payload ? 'external_lease_until'
+  AND t.status NOT IN ('done','failed','timeout') AND t.deleted_at IS NULL`).Scan(&t)
 	return t, err
 }
