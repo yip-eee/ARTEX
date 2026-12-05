@@ -836,6 +836,7 @@ func (s *Server) apiRoutes() *apiMux {
 
 	// Long-lived API tokens for the MCP connector (created/listed/revoked by a
 	// logged-in operator; the secret is returned only by POST).
+	s.handle(mux, "GET /api/executor/status", perm.Authenticated, s.executorStatus) // Executor page: connector activity + external queue
 	s.handle(mux, "GET /api/api-tokens", perm.Authenticated, s.pgListAPITokens)
 	s.handle(mux, "POST /api/api-tokens", perm.Authenticated, s.pgCreateAPIToken)
 	s.handle(mux, "DELETE /api/api-tokens/{id}", perm.Authenticated, s.pgRevokeAPIToken)

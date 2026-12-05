@@ -48,6 +48,26 @@ export interface Task {
 // ExecutionMode (Part D) — who runs a task's worker intents.
 export type ExecutionMode = "internal" | "external" | "hybrid";
 
+// ExecutorQueue is one external/hybrid task's external-executor queue.
+export interface ExecutorQueue {
+  task_id: number;
+  name: string;
+  mode: ExecutionMode;
+  waiting: number; // ready intents the executor can pull
+  leased: number; // pulled, lease live
+  expired: number; // lease passed; reopened by the sweep
+}
+
+// ExecutorStatus is GET /executor/status: connector activity + external queues.
+export interface ExecutorStatus {
+  connected: boolean; // an API token was used within the last 2 minutes
+  last_activity?: string; // RFC3339 of the last API-token use
+  queues: ExecutorQueue[];
+  waiting: number;
+  leased: number;
+  expired: number;
+}
+
 // APIToken is a long-lived connector credential's metadata (never the secret,
 // which the backend returns only once at creation).
 export interface APIToken {

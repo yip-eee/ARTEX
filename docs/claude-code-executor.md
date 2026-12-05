@@ -12,6 +12,8 @@ same endpoint, same bearer token, same `mcp__artex__*` tools. Read that first.
 Nothing here uses your Claude plan inside ARTEX — ARTEX only queues work and
 stores results. Your Claude Code session runs on your machine under your account.
 
+> **Shortcut:** the dashboard's **System → Executor** page walks through the connect/skill/run steps with copy-ready commands and shows live queue and connection status. Set a task's mode from its Overview tab (Worker execution mode).
+
 ## 1. How the split works
 
 Each task has an **execution mode** (`tasks.execution_mode`):
