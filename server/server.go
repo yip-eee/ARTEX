@@ -651,7 +651,15 @@ func (s *Server) applyLLM(cfg agent.Config) error {
 // formats).
 func (s *Server) loadProfileConfig(id int64) (agent.Config, bool) {
 	p, err := s.m.pg.ProfileByID(id)
-	if err != nil || p == nil {
+	if err != nil {
+		// A database error (e.g. a missing column on an un-migrated install) reads to
+		// callers as "profile not found / no API key", so say what actually failed.
+		if !errors.Is(err, db.ErrLLMProfileNotFound) {
+			log.Printf("[llm] loading profile #%d failed: %v", id, err)
+		}
+		return agent.Config{}, false
+	}
+	if p == nil {
 		return agent.Config{}, false
 	}
 	cfg := agent.ConfigFrom(p.Format, p.Model, p.BaseURL, p.APIKey, p.Proxy, "")

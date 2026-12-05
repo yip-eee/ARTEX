@@ -520,3 +520,31 @@ func TestLessonWithdrawnMigrationKeepsExistingEvidence(t *testing.T) {
 		}
 	}
 }
+
+// TestReasoningFormatMigrationRepairsUpgradedDB: a database created before
+// llm_profiles.reasoning_format existed gets the column back, and profile reads
+// work again, when the migrations run on the next start.
+func TestReasoningFormatMigrationRepairsUpgradedDB(t *testing.T) {
+	dsn := scratchDSN(t, "reasoning_format")
+	d, err := Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Recreate the upgraded-install state: no column, migration not yet applied.
+	if _, err := d.Exec(`ALTER TABLE llm_profiles DROP COLUMN reasoning_format`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Exec(`DELETE FROM schema_migrations WHERE name LIKE '%llm_profiles_reasoning_format%'`); err != nil {
+		t.Fatal(err)
+	}
+	d.Close()
+
+	d, err = Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.ListProfiles(); err != nil {
+		t.Fatalf("listing profiles after upgrade: %v", err)
+	}
+}
