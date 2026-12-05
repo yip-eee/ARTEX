@@ -9,24 +9,35 @@ account; ARTEX never holds or uses your plan credentials.
 
 - **URL:** `http(s)://<your-artex-host>/api/mcp/serve` (e.g. `http://localhost:8787/api/mcp/serve`)
 - **Transport:** MCP over HTTP, JSON-RPC 2.0 (`initialize`, `tools/list`, `tools/call`).
-- **Auth:** the same bearer token as the ARTEX console API. Send
-  `Authorization: Bearer <token>`.
+- **Auth:** a bearer token. Send `Authorization: Bearer <token>`. The endpoint
+  accepts either a long-lived **API token** (recommended) or a console session
+  JWT.
 
-### Getting a token
+### Getting a token (recommended: a long-lived API token)
 
-The MCP endpoint uses ARTEX's normal session auth (a JWT). Obtain one by logging
-in to the console API:
+Create a connector token once in the console — **System → Connector tokens →
+Create token** — give it a name, and copy the `artex_pat_…` secret it shows.
+It is displayed only once (ARTEX stores only a hash), never expires on its own,
+and is accepted **only** on the MCP endpoint, so it cannot drive the rest of the
+console API. Revoke it anytime from the same page.
+
+```bash
+TOKEN=artex_pat_…   # the secret you copied from the console
+```
+
+That's it — no re-minting. Skip to **Connect Claude Code** below.
+
+### Alternative: a console session JWT
+
+If you'd rather not create an API token, you can reuse a console session. This
+token **expires with the login**, so you must re-mint it whenever Claude Code
+starts reporting auth failures:
 
 ```bash
 TOKEN=$(curl -s http://localhost:8787/api/auth/login \
   -H 'content-type: application/json' \
   -d '{"username":"ARTEX","password":"<your-console-password>"}' | jq -r .token)
 ```
-
-The token expires like any console session; re-run the login to mint a new one
-when Claude Code starts reporting auth failures. (A dedicated long-lived
-connector token is a possible future addition; for now this reuses the console
-session so no new credential path is introduced.)
 
 ## Connect Claude Code
 

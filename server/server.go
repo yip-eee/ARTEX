@@ -831,7 +831,15 @@ func (s *Server) apiRoutes() *apiMux {
 
 	s.handle(mux, "GET /api/tasks", perm.Authenticated, s.listTasks)
 	s.handle(mux, "POST /api/tasks", perm.Authenticated, s.createTask)
+	s.handle(mux, "PATCH /api/tasks/{id}/execution-mode", perm.Authenticated, s.setTaskExecutionMode) // Part D: internal|external|hybrid
 	s.handle(mux, "GET /api/skill-gaps", perm.Authenticated, s.skillGaps)
+
+	// Long-lived API tokens for the MCP connector (created/listed/revoked by a
+	// logged-in operator; the secret is returned only by POST).
+	s.handle(mux, "GET /api/api-tokens", perm.Authenticated, s.pgListAPITokens)
+	s.handle(mux, "POST /api/api-tokens", perm.Authenticated, s.pgCreateAPIToken)
+	s.handle(mux, "DELETE /api/api-tokens/{id}", perm.Authenticated, s.pgRevokeAPIToken)
+
 	s.handle(mux, "GET /api/task-categories", perm.Authenticated, s.pgListTaskCategories)
 	s.handle(mux, "POST /api/task-categories", perm.Authenticated, s.pgCreateTaskCategory)
 	s.handle(mux, "PATCH /api/task-categories/{id}", perm.Authenticated, s.pgRenameTaskCategory)

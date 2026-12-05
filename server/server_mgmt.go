@@ -74,6 +74,21 @@ func validSkillName(name string) bool {
 // lowercase letters / digits / underscores.
 var reAgentKey = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
+// mcpAuthOK reports whether token may reach an MCPConnector route: either a
+// valid console session, or a live (non-revoked) MCP-scoped API token. A token
+// scoped to anything else, a revoked one, or a DB error is rejected, so an API
+// token is accepted only on the MCP endpoint and nowhere else.
+func (s *Server) mcpAuthOK(token string) bool {
+	if s.sessionOK(token) {
+		return true
+	}
+	if s.m.pg == nil {
+		return false
+	}
+	_, ok, err := s.m.pg.VerifyAPIToken(token, db.APITokenScopeMCP)
+	return err == nil && ok
+}
+
 // pgReady returns the PG handle, or writes 503 and returns nil if unavailable.
 func (s *Server) pg(w http.ResponseWriter) *db.DB {
 	if s.m.pg == nil {

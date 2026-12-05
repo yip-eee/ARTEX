@@ -42,6 +42,22 @@ export interface Task {
   coverage_enabled?: boolean; // asset coverage feature switch (fixed at creation, on by default); false = do not compute/show coverage
   planning?: TaskPlanning; // planner recovery state; task detail only, absent without a planner_progress row
   target_gate?: boolean; // target approval gate (opt-in; defaults on for scoped tasks); off = no network-target approval and no target rule enforcement
+  execution_mode?: ExecutionMode; // who runs worker intents: internal (ARTEX's workers), external (a Claude Code executor pulls them), or hybrid
+}
+
+// ExecutionMode (Part D) — who runs a task's worker intents.
+export type ExecutionMode = "internal" | "external" | "hybrid";
+
+// APIToken is a long-lived connector credential's metadata (never the secret,
+// which the backend returns only once at creation).
+export interface APIToken {
+  id: number;
+  name: string;
+  token_prefix: string; // display-only, e.g. "artex_pat_AbCd…"
+  scope: string; // "mcp" for now
+  created_at: string;
+  last_used_at?: string;
+  revoked_at?: string;
 }
 
 // TaskPlanning is the planner_progress row of GET /tasks/{id}.

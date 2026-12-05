@@ -48,6 +48,12 @@ func (s *Server) requirePerm(mux *apiMux) http.Handler {
 					writeErr(w, 401, "Unauthorized")
 					return
 				}
+			case perm.MCPConnector:
+				// A console session or a live MCP-scoped API token.
+				if !s.mcpAuthOK(extractToken(r)) {
+					writeErr(w, 401, "Unauthorized")
+					return
+				}
 			default:
 				writeErr(w, 403, "Forbidden")
 				return

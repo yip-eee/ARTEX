@@ -17,6 +17,7 @@ import type {
   AgentDetail,
   AgentTrigger,
   ArchiveBatchItem,
+  APIToken,
   Asset,
   AssetInterceptRule,
   AssetInterceptRuleInput,
@@ -39,6 +40,7 @@ import type {
   DeleteTaskResult,
   Edge,
   EvidenceBodyPreview,
+  ExecutionMode,
   ExplorationNodePage,
   ExplorationNodeQuery,
   Finding,
@@ -352,6 +354,8 @@ export const api = {
   taskCategories: () => get<{ categories: TaskCategory[] }>("/task-categories").then((r) => arr(r.categories)),
   updateTask: (id: string, input: { name?: string; pinned?: boolean }) => patch<Task>(`/tasks/${id}`, input),
   setTaskTargetGate: (id: string, targetGate: boolean) => patch<Task>(`/tasks/${id}`, { target_gate: targetGate }),
+  setTaskExecutionMode: (id: string, mode: ExecutionMode) =>
+    patch<{ id: string; execution_mode: ExecutionMode }>(`/tasks/${id}/execution-mode`, { mode }),
   renameTask: (id: string, name: string) => patch<Task>(`/tasks/${id}`, { name }),
   pinTask: (id: string, pinned: boolean) => patch<Task>(`/tasks/${id}`, { pinned }),
   createTaskCategory: (name: string) => post<TaskCategory>("/task-categories", { name }),
@@ -1356,6 +1360,11 @@ export const api = {
 
   // ---- mcp ----
   mcpServers: () => get<{ servers: MCPServer[] }>("/mcp").then((r) => arr(r.servers)),
+  // Long-lived API tokens for the inbound MCP connector. create returns the
+  // plaintext secret exactly once; list/revoke never do.
+  apiTokens: () => get<{ tokens: APIToken[] }>("/api-tokens").then((r) => arr(r.tokens)),
+  createAPIToken: (name: string) => post<{ secret: string; token: APIToken }>("/api-tokens", { name }),
+  revokeAPIToken: (id: number) => del<{ revoked: number }>(`/api-tokens/${id}`),
   saveMcpServer: (m: Partial<MCPServer>) => post<{ id: number }>("/mcp", m),
   deleteMcpServer: (id: number) => del<{ deleted: number }>(`/mcp/${id}`),
   mcpTools: (id: number) => get<{ tools: MCPTool[] }>(`/mcp/${id}/tools`).then((r) => arr(r.tools)),
