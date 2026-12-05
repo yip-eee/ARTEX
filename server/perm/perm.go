@@ -14,6 +14,11 @@ const (
 	Public Perm = iota + 1
 	// Authenticated routes need a valid session.
 	Authenticated
+	// MCPConnector routes accept either a console session or a long-lived,
+	// revocable API token (Authorization: Bearer artex_pat_…). API tokens are
+	// accepted only on routes carrying this permission, so a connector token is
+	// scoped to the MCP endpoint and cannot drive the rest of the console API.
+	MCPConnector
 )
 
 func (p Perm) String() string {
@@ -22,6 +27,8 @@ func (p Perm) String() string {
 		return "public"
 	case Authenticated:
 		return "authenticated"
+	case MCPConnector:
+		return "mcp-connector"
 	}
 	return "none"
 }

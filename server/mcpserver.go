@@ -161,8 +161,9 @@ func (s *Server) mcpExposedTools() []actool.CoreTool {
 	return tools
 }
 
-// mcpServe answers MCP JSON-RPC over HTTP at POST /api/mcp/serve. Auth is the same
-// bearer session as every other /api route (registered perm.Authenticated).
+// mcpServe answers MCP JSON-RPC over HTTP at POST /api/mcp/serve. Auth accepts
+// either a console session or a long-lived, revocable MCP-scoped API token
+// (registered perm.MCPConnector), so a connector can be configured once.
 func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 	var req mcpRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -185,5 +186,5 @@ func (s *Server) mcpServe(w http.ResponseWriter, r *http.Request) {
 // registerMCPRoutes wires the inbound MCP endpoint. Kept separate so the route
 // and its permission live next to the handler.
 func (s *Server) registerMCPRoutes(mux *apiMux) {
-	s.handle(mux, "POST /api/mcp/serve", perm.Authenticated, s.mcpServe)
+	s.handle(mux, "POST /api/mcp/serve", perm.MCPConnector, s.mcpServe)
 }

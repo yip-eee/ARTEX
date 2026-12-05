@@ -42,6 +42,42 @@ export interface Task {
   coverage_enabled?: boolean; // asset coverage feature switch (fixed at creation, on by default); false = do not compute/show coverage
   planning?: TaskPlanning; // planner recovery state; task detail only, absent without a planner_progress row
   target_gate?: boolean; // target approval gate (opt-in; defaults on for scoped tasks); off = no network-target approval and no target rule enforcement
+  execution_mode?: ExecutionMode; // who runs worker intents: internal (ARTEX's workers), external (a Claude Code executor pulls them), or hybrid
+}
+
+// ExecutionMode (Part D) — who runs a task's worker intents.
+export type ExecutionMode = "internal" | "external" | "hybrid";
+
+// ExecutorQueue is one external/hybrid task's external-executor queue.
+export interface ExecutorQueue {
+  task_id: number;
+  name: string;
+  mode: ExecutionMode;
+  waiting: number; // ready intents the executor can pull
+  leased: number; // pulled, lease live
+  expired: number; // lease passed; reopened by the sweep
+}
+
+// ExecutorStatus is GET /executor/status: connector activity + external queues.
+export interface ExecutorStatus {
+  connected: boolean; // an API token was used within the last 2 minutes
+  last_activity?: string; // RFC3339 of the last API-token use
+  queues: ExecutorQueue[];
+  waiting: number;
+  leased: number;
+  expired: number;
+}
+
+// APIToken is a long-lived connector credential's metadata (never the secret,
+// which the backend returns only once at creation).
+export interface APIToken {
+  id: number;
+  name: string;
+  token_prefix: string; // display-only, e.g. "artex_pat_AbCd…"
+  scope: string; // "mcp" for now
+  created_at: string;
+  last_used_at?: string;
+  revoked_at?: string;
 }
 
 // TaskPlanning is the planner_progress row of GET /tasks/{id}.

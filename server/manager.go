@@ -71,6 +71,7 @@ type Task struct {
 	PlanHeartbeatSeconds int                    `json:"plan_heartbeat_seconds"` // planner heartbeat trigger interval (seconds)
 	PlanQuietMode        bool                   `json:"plan_quiet_mode"`        // planner quiet-mode switch (#86), editable mid-run
 	CoverageEnabled      bool                   `json:"coverage_enabled"`       // asset coverage feature switch (fixed at creation, on by default)
+	ExecutionMode        string                 `json:"execution_mode"`         // Part D: internal (default) | external | hybrid — who runs this task's worker intents
 	FirstRunAt           int64                  `json:"first_run_at,omitempty"`
 	DeadlineAt           int64                  `json:"deadline_at,omitempty"`
 	Store                *pgdb.ExplorationStore `json:"-"`
@@ -126,6 +127,32 @@ func (t *Task) lifecycleSnapshot() taskLifecycleState {
 	t.lifecycleMu.RLock()
 	defer t.lifecycleMu.RUnlock()
 	return t.lifecycleSnapshotLocked()
+}
+
+// ExecMode returns the task's worker-execution mode (Part D), guarded so the
+// engine's claim loop and a live set_task_execution_mode never race. An empty
+// stored value reads as the "internal" default.
+func (t *Task) ExecMode() string {
+	if t == nil {
+		return pgdb.ExecutionModeInternal
+	}
+	t.lifecycleMu.RLock()
+	defer t.lifecycleMu.RUnlock()
+	if t.ExecutionMode == "" {
+		return pgdb.ExecutionModeInternal
+	}
+	return t.ExecutionMode
+}
+
+// setExecMode updates the in-memory execution mode under the lifecycle lock. The
+// persisted change is written separately via DB.SetTaskExecutionMode.
+func (t *Task) setExecMode(mode string) {
+	if t == nil {
+		return
+	}
+	t.lifecycleMu.Lock()
+	defer t.lifecycleMu.Unlock()
+	t.ExecutionMode = mode
 }
 
 func (t *Task) lifecycleSnapshotLocked() taskLifecycleState {
@@ -1066,6 +1093,7 @@ func taskFromPG(pt *pgdb.Task, store *pgdb.ExplorationStore, ic *intercept.Inter
 		TimeoutSeconds: pt.TimeoutSeconds, PlanHeartbeatSeconds: pt.PlanHeartbeatSeconds,
 		PlanQuietMode:   pt.PlanQuietMode,
 		CoverageEnabled: pt.CoverageEnabled,
+		ExecutionMode:   pt.ExecutionMode,
 		FirstRunAt:      unixOrZero(pt.FirstRunAt), DeadlineAt: unixOrZero(pt.DeadlineAt),
 		Store: store, Guard: guard.NewWithInterceptor(ic), TargetGuard: guard.NewTargetOnly(ic), notify: make(chan struct{}, 1),
 		interceptor: ic,

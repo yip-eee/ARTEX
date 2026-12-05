@@ -1806,13 +1806,41 @@ func sleepCtx(ctx context.Context, d time.Duration) (done bool) {
 }
 
 func (e *Engine) claimNext(t *Task, name string) (*db.Node, string) {
-	fr, _ := t.Store.ReadyFrontier(20)
+	// Part D: in external mode the internal pool claims nothing — every intent is
+	// pulled by the external executor over MCP. In hybrid mode internal workers
+	// skip intents tagged executor=external and claim only the rest. Internal mode
+	// (the default) is unchanged.
+	var fr []*db.Node
+	switch t.ExecMode() {
+	case db.ExecutionModeExternal:
+		return nil, ""
+	case db.ExecutionModeHybrid:
+		fr, _ = t.Store.ReadyInternalFrontier(20)
+	default:
+		fr, _ = t.Store.ReadyFrontier(20)
+	}
 	for _, in := range fr {
 		if token, _ := t.Store.ClaimIntentToken(in.ID, name); token != "" {
 			return in, token
 		}
 	}
 	return nil, ""
+}
+
+// pendingExternalIntents returns the ready intents queued for the external
+// executor to pull, resolved from the task's execution mode: in external mode the
+// whole ready frontier is external; in hybrid mode only intents tagged
+// executor=external; in internal mode none. It is the read behind the MCP
+// next_worker_intent tool.
+func (e *Engine) pendingExternalIntents(t *Task, limit int) ([]*db.Node, error) {
+	switch t.ExecMode() {
+	case db.ExecutionModeExternal:
+		return t.Store.ReadyFrontier(limit)
+	case db.ExecutionModeHybrid:
+		return t.Store.ReadyExternalFrontier(limit)
+	default:
+		return nil, nil
+	}
 }
 
 func (e *Engine) statefulGuardForTask() *intercept.StatefulTargetGuard {

@@ -13,6 +13,7 @@ import {
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
+  ServerIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
   TargetIcon,
@@ -35,6 +36,7 @@ import { taskAssetTypeLabel } from "@/lib/task-assets";
 import type {
   AssetInterceptKind,
   AssetInterceptRule,
+  ExecutionMode,
   NewAssetType,
   TaskConstraint,
   TaskGoal,
@@ -683,6 +685,7 @@ export function OverviewTab({ taskId }: { taskId: string }) {
           )}
         </CardContent>
       </Card>
+      <TaskExecutionModeCard taskId={taskId} />
       <TaskInterceptRulesCard taskId={taskId} />
       {coverage && coverage.enabled && (coverage.scope_rows > 0 || (coverage.gaps?.length ?? 0) > 0) && (
         <Card>
@@ -1461,6 +1464,111 @@ function TaskInterceptRulesCard({ taskId }: { taskId: string }) {
             )}
           </p>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// TaskExecutionModeCard sets who runs this task's worker intents (Part D):
+// internal (ARTEX's own workers), external (a Claude Code executor pulls every
+// intent over MCP), or hybrid (the planner tags some intents external, the rest
+// run internally). The change is editable mid-run and takes effect for intents
+// claimed after it. It reads its own state and writes its own value, mirroring
+// the target-gate control: a response that arrives after the operator switched
+// tasks, or that a newer request superseded, is dropped.
+function TaskExecutionModeCard({ taskId }: { taskId: string }) {
+  const [mode, setMode] = React.useState<ExecutionMode | undefined>(undefined);
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const taskIdRef = React.useRef(taskId);
+  taskIdRef.current = taskId;
+  const requestRef = React.useRef(0);
+
+  const loadMode = React.useCallback(async () => {
+    if (taskIdRef.current !== taskId) return;
+    const request = ++requestRef.current;
+    setErr("");
+    try {
+      const task = await api.task(taskId);
+      if (taskIdRef.current !== taskId || requestRef.current !== request) return;
+      // A backend without Part D omits the field; read that as unknown, not a guess.
+      const m = task.execution_mode;
+      setMode(m === "internal" || m === "external" || m === "hybrid" ? m : undefined);
+    } catch (e) {
+      if (taskIdRef.current !== taskId || requestRef.current !== request) return;
+      setMode(undefined);
+      setErr((e as Error).message);
+    }
+  }, [taskId]);
+
+  React.useEffect(() => {
+    setMode(undefined);
+    setErr("");
+    setBusy(false);
+    void loadMode();
+  }, [loadMode]);
+
+  async function change(next: ExecutionMode) {
+    const request = ++requestRef.current;
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await api.setTaskExecutionMode(taskId, next);
+      if (taskIdRef.current !== taskId || requestRef.current !== request) return;
+      setMode(res.execution_mode);
+    } catch (e) {
+      if (taskIdRef.current !== taskId || requestRef.current !== request) return;
+      setErr((e as Error).message);
+    } finally {
+      if (taskIdRef.current === taskId && requestRef.current === request) setBusy(false);
+    }
+  }
+
+  const note =
+    mode === undefined
+      ? err
+        ? t("The execution mode could not be read.")
+        : t("Reading the execution mode…")
+      : mode === "external"
+        ? t(
+            "External: every worker intent is queued for a Claude Code executor to pull over MCP; ARTEX runs only the planner, graph and reporting.",
+          )
+        : mode === "hybrid"
+          ? t("Hybrid: the planner tags some intents for the external executor; the rest run on ARTEX's own workers.")
+          : t("Internal (default): ARTEX's own workers run every intent.");
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <ServerIcon className="size-4 text-sky-500" /> {t("Worker execution mode")}
+          <span className="text-muted-foreground text-xs font-normal">{t("who runs this task's worker intents")}</span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-2 text-sm">
+          <label htmlFor={`task-exec-mode-${taskId}`} className="font-medium">
+            {t("Mode")}
+          </label>
+          <NativeSelect
+            id={`task-exec-mode-${taskId}`}
+            size="sm"
+            value={mode ?? "internal"}
+            disabled={busy || mode === undefined}
+            onChange={(e) => void change(e.target.value as ExecutionMode)}
+          >
+            <NativeSelectOption value="internal">{t("Internal")}</NativeSelectOption>
+            <NativeSelectOption value="external">{t("External (Claude Code executor)")}</NativeSelectOption>
+            <NativeSelectOption value="hybrid">{t("Hybrid")}</NativeSelectOption>
+          </NativeSelect>
+          {mode === undefined && err && (
+            <Button size="sm" variant="ghost" className="h-6 shrink-0 px-1.5" onClick={() => void loadMode()}>
+              <RefreshCwIcon className="size-3.5" /> {t("Retry")}
+            </Button>
+          )}
+          {err && mode !== undefined && <span className="text-xs text-red-500">{err}</span>}
+        </div>
+        <p className="text-muted-foreground text-xs">{note}</p>
       </CardContent>
     </Card>
   );
