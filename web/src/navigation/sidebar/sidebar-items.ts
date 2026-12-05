@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Network,
   Plug,
+  Radar,
   Radio,
   Rocket,
   ScrollText,
@@ -72,6 +73,7 @@ export const sidebarItems: NavGroup[] = [
     id: 1,
     label: t("Functions"),
     items: [
+      { id: "mission", title: t("Mission control"), url: "/mission", icon: Radar },
       { id: "dashboard", title: t("Dashboard"), url: "/dashboard", icon: LayoutDashboard },
       { id: "chat", title: t("Chat"), url: "/chat", icon: MessageSquare },
       { id: "tasks", title: t("Tasks"), url: "/function/tasks", icon: Target },
