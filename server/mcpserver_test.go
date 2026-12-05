@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/Autumn-27/norma/llm"
@@ -113,5 +115,68 @@ func TestMCPNotificationGetsNoResponse(t *testing.T) {
 	_, write := mcpDispatch(context.Background(), reg, mcpRequest{JSONRPC: "2.0", Method: "notifications/initialized"})
 	if write {
 		t.Fatalf("notifications/initialized must not produce a response")
+	}
+}
+
+// requiredFieldTool builds a tool requiring "name", recording whether its Run was
+// reached, so the test below can tell "rejected before Run" from "Run saw it".
+func requiredFieldTool(raw bool, called *bool) actool.CoreTool {
+	return actool.Build(actool.Spec{
+		Name:        "needs_name",
+		Description: "needs a name",
+		Schema:      map[string]any{"type": "object", "properties": map[string]any{"name": map[string]any{"type": "string"}}, "required": []string{"name"}},
+		RawInput:    raw,
+		ReadOnly:    func(json.RawMessage) bool { return true },
+		Concurrent:  func(json.RawMessage) bool { return true },
+		Permissions: func(context.Context, json.RawMessage, permission.Context) permission.Decision {
+			return permission.Allowed()
+		},
+		Run: func(context.Context, json.RawMessage, *actool.ToolContext) (actool.Result, error) {
+			*called = true
+			return actool.Text("ok"), nil
+		},
+	})
+}
+
+// TestMCPToolsCallValidatesRequiredFields: tools/call rejects a call missing a
+// required property before Run ever sees it — the harness's own schema check,
+// applied to the MCP transport too (report_finding's real bug: an external
+// executor call omitting severity/summary/vulnclass reached Run and created an
+// empty finding). A tool declaring RawInput opts out, matching the harness.
+func TestMCPToolsCallValidatesRequiredFields(t *testing.T) {
+	var called bool
+	reg := newMCPToolRegistry([]actool.CoreTool{requiredFieldTool(false, &called)})
+
+	resp := dispatch(t, reg, "tools/call", "1", map[string]any{"name": "needs_name", "arguments": map[string]any{}})
+	if called {
+		t.Fatal("Run was reached despite the missing required field")
+	}
+	res, _ := resp.Result.(map[string]any)
+	if res["isError"] != true || !strings.Contains(fmt.Sprint(res["content"]), "invalid tool input") {
+		t.Fatalf("result = %+v, want an isError result naming invalid tool input", res)
+	}
+
+	called = false
+	resp = dispatch(t, reg, "tools/call", "2", map[string]any{"name": "needs_name", "arguments": map[string]any{"name": "ok"}})
+	if !called {
+		t.Fatal("Run was not reached for a valid call")
+	}
+	if res, _ := resp.Result.(map[string]any); res["isError"] == true {
+		t.Fatalf("valid call rejected: %+v", res)
+	}
+}
+
+// TestMCPToolsCallRawInputOptsOutOfValidation: a RawInput tool parses its own
+// arguments and is never schema-checked here, matching the harness's opt-out.
+func TestMCPToolsCallRawInputOptsOutOfValidation(t *testing.T) {
+	var called bool
+	reg := newMCPToolRegistry([]actool.CoreTool{requiredFieldTool(true, &called)})
+
+	resp := dispatch(t, reg, "tools/call", "1", map[string]any{"name": "needs_name", "arguments": map[string]any{}})
+	if !called {
+		t.Fatal("RawInput tool's Run was not reached; schema validation should have been skipped")
+	}
+	if res, _ := resp.Result.(map[string]any); res["isError"] == true {
+		t.Fatalf("RawInput call rejected despite the opt-out: %+v", res)
 	}
 }
