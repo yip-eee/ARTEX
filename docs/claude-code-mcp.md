@@ -20,7 +20,7 @@ in to the console API:
 ```bash
 TOKEN=$(curl -s http://localhost:8787/api/auth/login \
   -H 'content-type: application/json' \
-  -d '{"password":"<your-console-password>"}' | jq -r .token)
+  -d '{"username":"ARTEX","password":"<your-console-password>"}' | jq -r .token)
 ```
 
 The token expires like any console session; re-run the login to mint a new one
