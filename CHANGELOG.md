@@ -86,6 +86,12 @@ All notable changes to this project are documented in this file. The format is b
 
 - **A wrong current password on `POST /api/auth/change-password` answers 403 instead of 401.** A 401 on that route now means the session is missing or expired, and the client clears the session and returns to the login page. A wrong current password is a failed re-check on a valid session, so it answers 403 with the existing message and the change-password dialog keeps the operator signed in. `/api/auth/login` still answers 401 for bad credentials.
 
+- **Workers stop sooner when they stall, and a token report measures the effect.**
+    - A worker with no turn limit stops after 40 turns, with the usual wrap-up turn (`ARTEX_WORKER_DEFAULT_MAX_TURNS`, `0` = unlimited).
+    - A worker that makes 25 action tool calls in a row without a write-back (fact, asset, finding, hypothesis, capability, coverage, scan ingest) has further action tools refused until it records what it learned. Graph reads and background-job polling don't count (`ARTEX_WORKER_STALL_LIMIT`, `0` = off).
+    - Intent queues in a worker's launch overview are cut to 10 entries each, with a count of the rest.
+    - `scripts/benchmark/token_report.py` prints token use per role from `/api/llm/context/summary` for before-and-after comparisons (`docs/perf-baseline.md`).
+
 ### Fixed
 
 - **Nmap TCP connect scans in a sandboxed task reach approved targets through the task proxy (#1060).** The worker has no default route and stock nmap ignores `ALL_PROXY`, so `nmap -sT` reported an open port of an approved target as `filtered (net-unreach)`. The worker image now puts a TCP connect scan on the PATH as `nmap` (`cmd/artex-nmap`) that makes each connection through the task's SOCKS5 proxy, so the proxy's scope, never-list and audit log still decide every connection. A port is reported `open` only when the proxy made the connection; any other port, and a scan with no usable proxy, is reported inconclusive, never closed or filtered. Raw SYN, UDP and ICMP modes are refused, `-sV` and `-sC` are not supported, and a run is capped at 1024 connections and 5 minutes. Rebuild the worker image to get it.
