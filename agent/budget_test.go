@@ -12,6 +12,16 @@ import (
 
 // spend records n tokens as one task-level call; finishWorker records one
 // finished worker run of n tokens (it feeds the per-worker estimate).
+func TestPlannerWrapupJudgesDeferredToolByItsRealName(t *testing.T) {
+	h := wrapPlannerBudgetHooks(nil, BudgetRound{WrapUp: true})
+	if block, _, _ := h.PreToolUse(context.Background(), "ExecuteExtraTool", []byte(`{"tool_name":"add_task_scope","params":{}}`)); !block {
+		t.Fatal("a scope change through ExecuteExtraTool must be refused during wrap-up")
+	}
+	if block, _, _ := h.PreToolUse(context.Background(), "ExecuteExtraTool", []byte(`{"tool_name":"update_finding_report","params":{}}`)); block {
+		t.Fatal("an allowed deferred tool must not be refused during wrap-up")
+	}
+}
+
 func spend(l *BudgetLedger, n int) { l.Record(llm.Usage{InputTokens: n}) }
 
 func finishWorker(l *BudgetLedger, n int) {
